@@ -21,8 +21,8 @@ PROJECT_DIR = Path(__file__).resolve().parent.parent
 
 
 def _get(name, default=""):
-    """Small helper: read an environment variable and strip stray spaces."""
-    return os.getenv(name, default).strip()
+    """Read a setting without stray spaces. A blank line in .env counts as not set."""
+    return os.getenv(name, "").strip() or default
 
 
 # --- API keys (left blank by default; the app still runs on sample data) ---
