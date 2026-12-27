@@ -1,0 +1,74 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threat Globe: new to me</title>
+<link rel="stylesheet" href="/static/theme.css?v=15">
+<style>
+main{padding:28px 32px 60px}#intro{color:var(--muted);max-width:90ch;margin-bottom:20px}
+section{margin-top:36px}section>h2{font-size:18px;font-weight:600}section>p{color:var(--muted);margin:2px 0 14px}
+.ask{display:flex;gap:10px;flex-wrap:wrap;margin-top:18px}
+.when{font-size:13px;color:var(--muted);margin-bottom:12px}.new{color:#fff;background:#b8361e;border-radius:5px;padding:2px 7px;margin-right:8px;font-size:12px;font-weight:600}
+.thing{margin-bottom:12px}.kind{font-size:13px;color:var(--muted)}.kind.cve{color:var(--hot)}.value{overflow-wrap:anywhere;font-size:14px}.thing:first-of-type .value>div:first-child{font-size:17px;font-weight:600}.value a{text-underline-offset:3px;text-decoration-color:#6a6d6f}
+.value summary{color:var(--muted);font-size:13px;margin-top:3px}.meta{font-size:13px;color:var(--muted);margin-top:4px}.pair{align-items:start}.pair b{display:block;font-size:22px;color:var(--text);margin-bottom:3px}.pair div:last-child{text-align:right}
+.lv{display:grid;gap:14px}.lv button{padding:0;text-align:left;display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 14px;align-items:center}.lv b{font-size:30px;min-width:64px}.lv button:hover span{text-decoration:underline}
+@media(max-width:700px){main{padding:20px 16px}}
+</style>
+</head>
+<body class="dots">
+<header class="top"><b>Threat Globe</b><nav aria-label="Pages"><a href="/">My sensor</a><a href="/groups">APT groups</a><a href="/new" aria-current="page">New to me</a><a href="/live">Last 24 hours</a></nav></header>
+<main><div id="intro" role="status">Loading&hellip;</div><div id="sum" class="grid" hidden>
+  <div class="box w2"><h3>Seen by your sensor for the first time<span class="dim" id="unread"></span></h3><div class="num dot" id="count"></div><div id="chart"></div><div class="foot"><span id="c0"></span><span>Each column is a day</span><span id="c1"></span></div></div>
+  <div class="box"><h3>What to look at</h3><div class="lv" id="levels"></div><div class="foot"><button class="pill" id="read">Mark all as read</button></div></div></div>
+<div class="ask" id="tools" hidden><select id="range" aria-label="Period"><option value="0">Everything since the learning period</option><option value="7">Last 7 days</option><option value="1">Last 24 hours</option></select>
+<select id="kind" aria-label="Type"><option value="">All types</option><option value="cve">Vulnerabilities</option><option value="label">GreyNoise labels</option><option value="service">Services</option><option value="page">Pages</option><option value="tool">Tools</option><option value="agent">Program names</option></select></div>
+<div id="list"></div></main>
+<script src="/static/dots.js?v=15"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>Number(n||0).toLocaleString('en'),plural=(n,w)=>`${num(n)} ${w}${n===1?'':'s'}`;
+const utc=(t,o)=>new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short',...o}).format(new Date(t)),full=t=>utc(t,{hour:'2-digit',minute:'2-digit'})+' UTC';
+const KIND={cve:['Vulnerability','Vulnerabilities'],label:['GreyNoise label','GreyNoise labels'],service:['Service','Services'],page:['Page','Pages'],tool:['Tool','Tools'],agent:['Program name','Program names']};
+const TOOL={ja4h:'Web request (JA4H)',ja4:'Encryption (JA4)',hassh:'SSH (HASSH)'};
+const LEVEL={1:['Look at these first','Vulnerabilities published this year or last year, and new pages or tools used by 5 or more sources.'],2:['Worth a look','Older vulnerabilities, new labels and services, and new things used by several sources.'],3:['Probably noise','New pages, tools or program names tried by one source.']};
+let N=null,open=false;const PAGE=99,FEW=5,DAY=864e5;
+const text=(k,v)=>{const i=v.indexOf(':');return k==='tool'?`${TOOL[v.slice(0,i)]||''} ${v.slice(i+1)}`:v;};
+function thing(i,k){
+  const v=i.things[k],n=i.counts[k],row=x=>k==='cve'?`<div><a href="https://nvd.nist.gov/vuln/detail/${encodeURIComponent(x)}" target="_blank" rel="noreferrer">${esc(x)}</a></div>`:`<div>${esc(text(k,x))}</div>`;
+  const first=v.slice(0,FEW).map(row).join(''),rest=v.slice(FEW);
+  return `<div class="thing"><div class="kind ${k}">${n>1?`${KIND[k][1]} (${num(n)})`:KIND[k][0]}</div><div class="value">${first}${rest.length?`<details><summary>Show ${num(rest.length)} more${n>v.length?` of ${num(n-FEW)}`:''}</summary>${rest.map(row).join('')}</details>`:''}</div></div>`;
+}
+function item(i){
+  const seen=i.only_me===true?'Seen only by your sensor.':i.only_me===false?"Also seen by GreyNoise's wider network.":'';
+  return `<article class="box"><div class="when">${i.unread?'<b class="new">New</b>':''}${full(i.first_ms)}${i.spread?'':`, visit from ${esc(i.first_ip)}`}</div>
+  ${Object.keys(i.things).map(k=>thing(i,k)).join('')}
+  ${i.threatfox?`<p class="meta hot">${esc(i.first_ip)} is listed in ThreatFox: ${esc(i.threatfox)}</p>`:''}${i.group||seen?`<p class="meta">${i.group?`Group <a href="/#${encodeURIComponent(i.group.id)}">${esc(i.group.id)} ${esc(i.group.name)}</a>. `:''}${i.spread&&seen?`First source: ${seen.toLowerCase().replace('greynoise','GreyNoise')}`:seen}</p>`:''}
+  <div class="foot pair"><div><b class="dot">${num(i.sessions)}</b>${i.sessions===1?'session':'sessions'}${i.spread?'':' that day'}</div><div><b class="dot">${num(i.sources)}${i.more_sources?'+':''}</b>${i.sources===1?'source':'sources'} so far</div></div></article>`;
+}
+function draw(){
+  const days=+$('range').value,kind=$('kind').value,from=days?N.archive_end-days*DAY:0;
+  const all=N.items.filter(i=>i.first_ms>=from&&(!kind||i.counts[kind])),of=l=>all.filter(i=>i.level===l);
+  $('read').disabled=!N.unread;$('count').textContent=num(all.length);$('unread').textContent=N.unread?`${num(N.unread)} not read yet`:'All read';
+  const d0=Math.floor((days?from:Math.min(N.learning_until,...N.items.map(i=>i.first_ms)))/DAY),d1=Math.floor((N.archive_end-1)/DAY),span=Math.min(d1-d0+1,60),v=Array(span).fill(0),start=d1-span+1;
+  all.forEach(i=>{const k=Math.floor(i.first_ms/DAY)-start;if(k>=0&&k<span)v[k]++;});
+  $('chart').innerHTML=Dots.cols(v,{w:760,rows:7,names:v.map((n,k)=>`${utc((start+k)*DAY)}: ${n}`),label:'New things for each day'});$('c0').textContent=utc(start*DAY);$('c1').textContent=utc(d1*DAY);
+  $('levels').innerHTML=[1,2,3].map(l=>`<button data-go="${l}"><b class="dot${l===1&&of(1).length?' hot':''}">${num(of(l).length)}</b><span>${LEVEL[l][0]}</span></button>`).join('');
+  $('list').innerHTML=[1,2,3].map(l=>{const g=of(l),hide=l===3&&!open;
+    return `<section id="l${l}"><h2>${LEVEL[l][0]} (${num(g.length)})</h2><p>${LEVEL[l][1]}</p>${!g.length?'<p class="dim">Nothing here for this choice.</p>':hide?'<button class="pill" id="noise">Show these</button>':`<div class="grid">${g.slice(0,PAGE).map(item).join('')}</div>`+(g.length>PAGE?`<p class="dim" style="margin-top:14px">Showing ${PAGE} of ${num(g.length)}. Choose a type or a shorter period to see the rest.</p>`:'')}</section>`;}).join('');
+  if($('noise'))$('noise').onclick=()=>{open=true;draw();};
+}
+function show(){
+  if(!N.ready){$('intro').innerHTML='Nothing to compare yet. In PowerShell, inside the project folder, run this and reload the page:<code>.venv\\Scripts\\python news.py</code>On Ubuntu, use .venv/bin/python.';return;}
+  if(N.learning){$('intro').textContent=`Still learning what is normal for your sensor, until ${full(N.learning_until)}. Keep running archive.py until then.`;return;}
+  $('intro').textContent=`Things first seen after the learning period, which ended ${full(N.learning_until)}. "New" means new to your archive, not new to the world.`;$('tools').hidden=$('sum').hidden=false;draw();
+}
+async function load(url,o){const r=await fetch(url,o);if(!r.ok)throw 0;N=await r.json();show();}
+$('range').onchange=$('kind').onchange=draw;
+$('levels').onclick=e=>{const b=e.target.closest('[data-go]');if(!b)return;if(b.dataset.go==='3'&&!open){open=true;draw();}$('l'+b.dataset.go).scrollIntoView({block:'start'});};
+$('read').onclick=()=>load('/api/news/read',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({until:N.archive_end})}).catch(()=>{$('intro').textContent='Could not save that. Check that the app is still running.';});
+load('/api/news').catch(()=>{$('intro').textContent='Could not reach the app. Is it still running?';});
+</script>
+</body>
+</html>

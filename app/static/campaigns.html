@@ -1,0 +1,249 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threat Globe: my sensor</title>
+<link rel="stylesheet" href="/static/theme.css?v=15">
+</head>
+<body class="earth">
+<canvas id="sky" aria-hidden="true"></canvas><div id="globe"></div><div id="veil"></div><p id="note" role="status">Loading the Earth&hellip;</p>
+<header class="top"><b>Threat Globe</b><nav aria-label="Pages"><a href="/" aria-current="page">My sensor</a><a href="/groups">APT groups</a><a href="/new" id="news">New to me</a><a href="/live">Last 24 hours</a></nav><p id="summary" role="status">Loading&hellip;</p></header>
+<section class="side" id="L" aria-label="Your sensor and its attack groups">
+  <div id="totals"></div>
+  <div class="bar"><h2>Attack groups</h2><span class="dim small" id="many"></span></div>
+  <p class="dim small" style="margin-bottom:10px">Each one is a set of addresses that behaved the same way.</p>
+  <div class="tools"><input id="find" type="search" placeholder="Name or code" aria-label="Find an attack group">
+    <select id="sort" aria-label="Sort attack groups"><option value="sessions">Largest</option><option value="last_day">Busiest now</option><option value="first_ms">Newest</option><option value="sources">Most servers</option><option value="only">Seen only by me</option></select></div>
+  <div id="cards"></div>
+  <label class="sw dim small" style="margin:10px 14px"><input id="home" type="checkbox"> Include home page checks</label><p id="more" class="dim small" style="margin:0 14px 20px"></p>
+  <div class="bar"><h2>Your detection tests</h2></div><div id="score"></div>
+</section>
+<aside class="side" id="R" aria-label="Details"></aside>
+<div id="key"><label class="sw"><input type="checkbox" id="kl" checked> Attack lines to your sensor</label><label class="sw"><input type="checkbox" id="kr"> Turn slowly by itself</label>
+  <span style="margin-top:4px">Sessions from servers near each spot</span><span class="ramp"></span><span class="ends"><span>None</span><span id="kmax"></span></span></div>
+<section id="time" aria-label="Replay"><div id="when"></div><div class="tc"><button id="play">Play replay</button><button id="whole">Whole period</button>
+  <select id="speed" aria-label="Replay speed"><option value="250">Slow</option><option value="110" selected>Normal</option><option value="60">Fast</option></select></div>
+  <div id="rail"><svg id="bars" preserveAspectRatio="none" aria-hidden="true"></svg><div id="segs"></div><input id="slider" type="range" min="0" value="0" aria-label="Hour shown"><i id="knob"></i></div></section>
+<section id="empty"></section>
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="/static/earth.js?v=15"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>Number(n||0).toLocaleString('en');
+const plural=(n,w)=>`${num(n)} ${w}${n===1?'':'s'}`;
+const utc=(t,o)=>new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',...o}).format(new Date(t));
+const day=t=>t?utc(t,{day:'numeric',month:'short'}):'unknown';
+const full=t=>t?utc(t,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})+' UTC':'unknown';
+const STATE={new:'New',rising:'Rising',active:'Active',quiet:'Quiet'};
+const STATUS={seen:'Not tested yet',replayed:'Replayed, result not recorded',practice:'Passed the practice check',detected:'Detected by your rule',missed:'Missed by your rule'};
+const EVIDENCE={fingerprint:'Strong: sources share the same pages and a tool fingerprint.','user agent':'Medium: sources share the same pages and claim to be the same software. That claim is easy to fake.',connection:'Weak: sources share the same target and only a basic connection fingerprint.'};
+// ALL: the list of groups. W: the whole sensor. cur: the chosen group, or null for the whole sensor
+let ALL={campaigns:[],hours:[]},W=null,cur=null,hour=null,timer=null,request=0,CITY={};
+const key=p=>p.lat+','+p.lng,view=()=>cur||W;
+const tip=s=>`<div class="tip"><b>${esc(s.name||s.country)}</b>${s.name&&s.country&&s.name!==s.country?`<br>${esc(s.country)}`:''}<br>${plural(s.n,'session')}</div>`;
+
+// ---- what the globe shows: all sessions, or one hour of the replay
+function spots(){
+  const v=view(),total={};const add=f=>f&&f.forEach(([p,n])=>total[p]=(total[p]||0)+n);
+  if(hour===null)Object.values(v.frames).forEach(add);else add(v.frames[hour]);
+  return Object.entries(total).map(([p,n])=>{const q=v.places[p];return{lat:q.lat,lng:q.lng,country:q.country,name:CITY[key(q)]||q.country,n};}).sort((a,b)=>b.n-a.n).slice(0,250);
+}
+// The colour scale stays the same during a replay, so hours can be compared
+function darkest(){const v=view();if(hour===null)return Math.max(...spots().map(s=>s.n),1);if(!v.peak)v.peak=Math.max(1,...Object.values(v.frames).flatMap(f=>f.map(x=>x[1])));return v.peak;}
+function draw(){
+  const v=view();if(!v)return;const s=spots(),m=darkest(),n=v.series;
+  Earth.show(s,m,{lines:cur?24:14,playing:!!timer});$('kmax').textContent=`${num(m)} or more`;
+  $('when').innerHTML=hour===null?`<b>Whole period</b>${plural(v.sessions,'session')}`:`<b>${full(ALL.hours[hour])}</b>${plural(n[hour],'session')} in this hour`;
+  $('slider').value=hour??n.length-1;$('slider').setAttribute('aria-valuetext',hour===null?'Whole period':full(ALL.hours[hour]));
+  rail();if(!cur)hosts();
+}
+function rail(){
+  const s=view().series,n=s.length,m=Math.max(...s,1),at=hour??n-1;
+  $('bars').setAttribute('viewBox',`0 0 ${n} 34`);
+  $('bars').innerHTML=s.map((v,i)=>v?`<rect x="${i}" y="${34-Math.max(v/m*33,1)}" width=".8" height="${Math.max(v/m*33,1)}" fill="${i===hour?'#fff':'#e2917a'}" opacity="${hour===null||i<=hour?.9:.35}"/>`:'').join('');
+  const starts=ALL.hours.map((h,i)=>h.slice(11,13)==='00'||!i?i:-1).filter(i=>i>=0),step=Math.max(1,Math.ceil(starts.length/7));
+  $('segs').innerHTML=starts.map((a,i)=>{const b=starts[i+1]??n;return `<i class="sg${a<=at?' on':''}" style="left:calc(${a/n*100}% + 1px);width:calc(${(b-a)/n*100}% - 3px)"></i>${i%step===0&&a<n*.93?`<span class="tk" style="left:${a/n*100}%">${day(ALL.hours[a])}</span>`:''}`;}).join('');
+  $('knob').style.left=(at+.5)/n*100+'%';
+}
+function stop(){clearInterval(timer);timer=null;$('play').textContent='Play replay';}
+function play(){
+  if(timer){stop();return draw();}
+  const s=view().series,active=s.findIndex(v=>v>0),end=s.length-1-[...s].reverse().findIndex(v=>v>0);
+  if(hour===null||hour>=end)hour=Math.max(0,active-1);
+  $('play').textContent='Pause';timer=setInterval(()=>{if(hour>=end){stop();draw();return;}hour++;draw();},+$('speed').value);draw();
+}
+
+// ---- small charts
+function area(sets,labels,h=100){
+  const w=322,n=sets[0].v.length,m=Math.max(1,...sets.flatMap(s=>s.v))*1.1,x=i=>36+i*(w-40)/Math.max(n-1,1),y=v=>h-(v/m)*(h-8),u=v=>v>=1e6?(v/1e6).toFixed(1)+'M':v>=1000?Math.round(v/1000)+'k':Math.round(v);
+  const line=v=>v.map((q,i)=>{if(!i)return `M${x(0)},${y(q)}`;const a=x(i-1),b=x(i),k=(b-a)/2;return `C${a+k},${y(v[i-1])} ${b-k},${y(q)} ${b},${y(q)}`;}).join('');
+  return `<svg width="100%" viewBox="0 0 ${w} ${h+20}" role="img" aria-label="${esc(labels.what)}">`+[0,.5,1].map(f=>`<line x1="36" x2="${w-4}" y1="${y(m*f*.9)}" y2="${y(m*f*.9)}" stroke="#fff" opacity=".09"/><text x="0" y="${y(m*f*.9)+4}" fill="#a9b2ba" font-size="11">${u(m*f*.9)}</text>`).join('')
+  +sets.map(s=>`<defs><linearGradient id="g${s.c.slice(1)}" x1="0" x2="0" y1="0" y2="1"><stop stop-color="${s.c}" stop-opacity=".42"/><stop offset="1" stop-color="${s.c}" stop-opacity=".03"/></linearGradient></defs><path d="${line(s.v)}L${x(n-1)},${h}L36,${h}Z" fill="url(#g${s.c.slice(1)})"/><path d="${line(s.v)}" fill="none" stroke="${s.c}" stroke-width="1.8"/>`).join('')
+  +[...new Set([0,n>>1,n-1])].map((i,k,a)=>`<text x="${x(i)}" y="${h+16}" fill="#a9b2ba" font-size="11" text-anchor="${!k?'start':k===a.length-1?'end':'middle'}">${day(labels.days[i])}</text>`).join('')+'</svg>';
+}
+const daily=s=>{const o={};ALL.hours.forEach((h,i)=>{const d=h.slice(0,10);o[d]=(o[d]||0)+(s[i]||0);});return Object.values(o);};
+
+// ---- left side
+function totals(){
+  const s=W.series,now=s.slice(-24).reduce((a,b)=>a+b,0),before=s.slice(-48,-24).reduce((a,b)=>a+b,0),d=now-before;
+  $('totals').innerHTML=`<div class="bar"><h2>Attacks on your sensor</h2></div><p class="dim">Sessions, ${day(ALL.hours[0])} to ${day(ALL.hours[ALL.hours.length-1])}</p>
+  <div class="big">${num(W.sessions)}${s.length>=48&&d?`<span class="delta${d<0?' down':''}" title="Last 24 hours compared with the 24 hours before">${num(Math.abs(d))} ${d<0?'&darr;':'&uarr;'}</span>`:''}</div>
+  <div class="quad"><div><span class="dim">Servers</span><b>${num(W.sources)}</b></div><div><span class="dim">Countries</span><b>${num(W.countries.length)}</b></div><div><span class="dim">Last 24 hours</span><b>${num(now)}</b></div><div><a href="/new"><span class="dim">New to me</span><b id="unread">&ndash;</b></a></div></div>`;
+}
+const rank=c=>c.reach&&c.reach.share!==null?c.reach.share:-1;
+function cards(){
+  const q=$('find').value.trim().toLowerCase(),k=$('sort').value;
+  const rows=ALL.campaigns.filter(c=>(!c.homepage||$('home').checked)&&(c.name+' '+c.id).toLowerCase().includes(q)).sort((a,b)=>k==='only'?rank(b)-rank(a)||b.sources-a.sources:b[k]-a[k]);
+  const flag=c=>[c.status!=='seen'?`<em class="${c.status==='detected'?'ok':c.status==='missed'?'':'mid'}">${STATUS[c.status]}</em>`:'',c.threatfox?`<em>${num(c.threatfox)} in ThreatFox</em>`:'',c.reach&&c.reach.verdict==='mine'?'<em class="mid">Mostly seen only by you</em>':''].join('');
+  $('cards').innerHTML=rows.slice(0,150).map(c=>`<button class="r" data-id="${esc(c.id)}" aria-pressed="${!!cur&&cur.id===c.id}"><span>${esc(c.name)}<small>${STATE[c.state]}, ${plural(c.sources,'server')}, ${esc(c.id)}</small><small>${flag(c)}</small></span><span>${num(c.sessions)}</span></button>`).join('');
+  $('many').textContent=num(ALL.campaigns.filter(c=>!c.homepage).length);
+  $('more').textContent=!rows.length?'No group matches that.':(rows.length>150?`Showing 150 of ${num(rows.length)}. `:'')+(ALL.small_groups?`${plural(ALL.small_groups,'smaller group')} not listed because they are too small.`:'');
+}
+function score(){
+  const g=ALL.campaigns.filter(c=>!c.homepage),n=k=>g.filter(c=>c.status===k).length,T=[['detected','Detected','#8fcf9b'],['missed','Missed','#cf4f55'],['practice','Passed practice','#dfe5e8'],['replayed','Waiting for a result','#e8b795'],['seen','Not tested','#566069']];
+  $('score').innerHTML=`<div class="meter" aria-hidden="true">${T.map(([k,,c])=>n(k)?`<i style="flex:${n(k)};background:${c}"></i>`:'').join('')}</div><dl class="list">${T.map(([k,t,c])=>`<dt><i style="background:${c}"></i>${t}</dt><dd>${num(n(k))}</dd>`).join('')}</dl>`;
+}
+
+// ---- right side: the whole sensor
+function world(){
+  const top=ALL.campaigns.find(c=>!c.homepage),s=daily(W.series);
+  $('R').innerHTML=`<div class="bar"><h2>How the attacks develop</h2></div><h3>Sessions per day</h3>${area([{v:s,c:'#e2917a'},...(top?[{v:daily(top.series),c:'#7cc6c4'}]:[])],{days:W.days,what:'Sessions per day'})}
+  <div class="leg"><span><i style="background:#e2917a"></i>All sessions</span>${top?`<span><i style="background:#7cc6c4"></i>${esc(top.name)}</span>`:''}</div>
+  ${W.days.length>2?`<h3>New servers per day</h3>${area([{v:W.new_servers.slice(1),c:'#7f9fe0'}],{days:W.days.slice(1),what:'Servers seen for the first time, per day'},76)}<p class="dim small" style="margin:2px 0 18px">Servers your sensor hadn't seen before that day.</p>`:''}
+  <div class="bar"><h2>Where the servers are hosted</h2></div><div id="hosts"></div><p class="dim small" style="margin-top:10px">Lines and colours start where the servers are hosted, not where the attackers are.</p>`;
+}
+function hosts(){
+  if(!$('hosts'))return;const t={};spots().forEach(s=>t[s.country]=(t[s.country]||0)+s.n);
+  const list=hour===null?W.countries.map(c=>[c.name,c.sessions]):Object.entries(t).sort((a,b)=>b[1]-a[1]);
+  $('hosts').innerHTML=list.length?bars(list.slice(0,8).map(([name,sessions])=>({name,sessions}))):'<p class="dim">Nothing in this hour.</p>';
+}
+
+// ---- right side: one group
+const bars=(items,key='sessions')=>{const m=Math.max(...items.map(i=>i[key]),1);return items.map(i=>`<div class="hb"><span>${esc(i.name)}</span><span>${num(i[key])}</span><i style="--w:${i[key]/m*100}%"></i></div>`).join('');};
+const opened=new Set(['host']);
+const fold=(k,t,h)=>h?`<details data-fold="${k}"${opened.has(k)?' open':''}><summary>${t}</summary><div class="fb">${h}</div></details>`:'';
+let purpleTab=false,ruleId=null;
+function info(){
+  const d=cur,TOOL={ja4h:'Web request (JA4H)',ja4:'Encryption (JA4)',hassh:'SSH (HASSH)',agent:'Claims to be',ja4t:'Connection (JA4T)'};
+  $('R').innerHTML=`<div class="bar"><h2>${esc(d.name)}</h2><button id="back" aria-label="Close this group and show the whole sensor">&times;</button></div>
+  <p class="dim small">${STATE[d.state]} group ${esc(d.id)}, ${full(d.first_ms)} to ${full(d.last_ms)}</p>
+  <div class="tri"><div><b>${num(d.sessions)}</b>sessions</div><div><b>${num(d.sources)}</b>servers</div><div><b>${num(d.last_day)}</b>last 24 hours</div></div>${area([{v:daily(d.series),c:'#e2917a'}],{days:W.days,what:'Sessions per day'},76)}
+  <div class="tb" role="tablist"><button role="tab" id="t1" aria-controls="p1">Details</button><button role="tab" id="t2" aria-controls="p2">Purple loop</button></div>
+  <div id="p2" role="tabpanel" aria-labelledby="t2"></div><div id="p1" role="tabpanel" aria-labelledby="t1"><p class="acts"><button class="act" id="explain">Explain (AI)</button></p><div id="ai" role="status" style="white-space:pre-wrap;margin-bottom:12px"></div>
+  ${fold('host','Where the servers are hosted',bars(d.countries))}
+  ${fold('aim','Aimed at me, or at everyone?',aimed(d.id))}
+  ${fold('who','Who are these servers?','<div id="servers"><p>Loading&hellip;</p></div>')}
+  ${fold('pages','Pages and services attacked',bars(d.pages))}
+  ${fold('order','Most common page order',d.order.length?`<ol>${d.order[0].steps.map(s=>`<li class="mono">${esc(s)}</li>`).join('')}</ol><p>Seen ${plural(d.order[0].times,'time')}.${d.order[0].times*d.order[0].steps.length<d.sessions*.1?' That is a small part of this group, so it is weak evidence.':''}</p>`:'')}
+  ${fold('tools','Tool fingerprints',d.tools.length?`<table><tr><th>Type</th><th>Value</th><th>Sessions</th></tr>${d.tools.map(t=>`<tr><td>${TOOL[t.kind]||esc(t.kind)}</td><td class="mono">${esc(t.name)}</td><td>${num(t.sessions)}</td></tr>`).join('')}</table>`:'')}
+  ${fold('tags','GreyNoise labels',bars(d.tags))}${fold('cves','Vulnerabilities (CVEs) in those labels',bars(d.cves))}
+  ${fold('orgs','Hosting companies',bars(d.organisations))}
+  ${fold('near','Neighbouring addresses',d.neighbours.sources?`<p>${plural(d.neighbours.sources,'server')} of ${num(d.sources)} share a small network block with another one. That can mean servers rented together.</p>${bars(d.neighbours.top,'sources')}`:'')}
+  ${fold('rel','Other groups using the same pages',d.related.map(r=>`<p><button class="link" data-id="${esc(r.id)}">${esc(r.id)} ${esc(r.name)}</button>, ${plural(r.sources,'server')}</p>`).join(''))}
+  ${fold('why','Why these are grouped',`<p>${EVIDENCE[d.evidence]}</p><p>Same behaviour doesn't prove the same people are behind it.</p>`)}
+  ${fold('busy','Busiest servers',`<table><tr><th>Address</th><th>Hosted by</th><th>Sessions</th></tr>${d.source_list.slice(0,25).map(s=>`<tr><td class="mono">${esc(s.ip)}</td><td>${esc(s.org||'Unknown')}</td><td>${num(s.sessions)}</td></tr>`).join('')}</table>`)}</div>`;
+  $('R').scrollTop=0;$('explain').onclick=explain;$('back').onclick=()=>choose(null);$('t1').onclick=()=>tab(false);$('t2').onclick=()=>tab(true);tab(purpleTab);loadServers();
+  $('R').querySelectorAll('[data-fold]').forEach(e=>e.ontoggle=()=>e.open?opened.add(e.dataset.fold):opened.delete(e.dataset.fold));
+}
+function tab(p){
+  purpleTab=p;$('t1').setAttribute('aria-selected',!p);$('t2').setAttribute('aria-selected',p);$('p1').hidden=p;$('p2').hidden=!p;
+  if(p)loadKit();
+}
+async function loadKit(){
+  const id=cur.id;if(cur.kit)return kit();$('p2').innerHTML='<p>Preparing the replay and rules&hellip;</p>';
+  try{const r=await fetch(`/api/campaigns/${encodeURIComponent(id)}/purple`);if(!r.ok)throw 0;const k=await r.json();if(cur.id!==id)return;cur.kit=k;kit();setStatus(id,k.status);}
+  catch{if(cur.id===id)$('p2').innerHTML='<p>Could not prepare this. Check that the app is still running, then choose the group again.</p>';}
+}
+function setStatus(id,s){const c=ALL.campaigns.find(c=>c.id===id);if(c&&c.status!==s){c.status=s;cards();score();}}
+function kit(){
+  const k=cur.kit,run=`.venv\\Scripts\\python purple.py replay ${k.id} --target ${k.kind==='web'?'http://':''}YOUR-LAB-IP`,rule=(k.rules||[]).find(r=>r.id===ruleId)||(k.rules||[])[0];
+  if(!k.rules){$('p2').innerHTML=`<h3>Nothing to test here</h3><p>${esc(k.why_not)}</p>`;return;}
+  $('p2').innerHTML=`<h3>Status: <span class="status ${esc(k.status)}">${STATUS[k.status]}</span></h3>
+  <h3>1. Add the rule</h3><p>Choose where your lab's logs are.</p>
+  <select id="where" aria-label="Rule format">${k.rules.map(r=>`<option value="${esc(r.id)}"${r===rule?' selected':''}>${esc(r.label)}</option>`).join('')}</select><p style="height:8px"></p><button class="act" id="copyrule">Copy rule</button>
+  <pre tabindex="0">${esc(rule.text)}</pre>${k.notes.map(n=>`<p>${esc(n)}</p>`).join('')}
+  ${k.steps.length?`<h3>2. Replay it in your lab</h3><p>Run this in PowerShell, in the project folder. Change YOUR-LAB-IP to your lab machine. Public addresses are refused.</p>
+  <pre class="wrap">${esc(run)}</pre><button class="act" id="copyrun">Copy command</button>
+  <table class="lt" style="margin-top:10px"><tr><th>Sends</th><th>To</th></tr>${k.steps.map(s=>`<tr><td>${esc(s.method)}</td><td class="mono">${esc(s.page)}${s.agent?`<br><span style="color:var(--muted)">as ${esc(s.agent)}</span>`:''}</td></tr>`).join('')}</table>
+  ${k.kind==='web'?`<p>No lab yet? Practise on this computer: <span class="mono">purple.py target</span>, then the replay with http://127.0.0.1:8099, then <span class="mono">purple.py check ${esc(k.id)}</span>.</p>`:''}
+  <h3>3. Record the result</h3><p>${k.status==='seen'?'Available after the replay.':'Did your rule fire in your lab?'}</p>
+  <div class="acts"><button class="act" data-mark="detected"${k.status==='seen'?' disabled':''}>Yes, detected</button><button class="act" data-mark="missed"${k.status==='seen'?' disabled':''}>No, missed</button><button class="act" id="refresh">Refresh status</button>${k.status==='seen'?'':'<button class="act" data-mark="seen">Reset</button>'}</div><p id="markmsg" role="status"></p>`:''}
+  ${k.history.length?`<h3>History</h3><table class="lt">${k.history.map(h=>`<tr><td>${full(h.at)}</td><td>${esc(h.status==='seen'?'Reset':STATUS[h.status])}${h.detail&&h.status==='replayed'?`<br>${esc(h.detail)}`:''}</td></tr>`).join('')}</table>`:''}`;
+  $('where').onchange=e=>{ruleId=e.target.value;kit();};$('copyrule').onclick=e=>copy(rule.text,e.target);
+  if(k.steps.length){$('copyrun').onclick=e=>copy(run,e.target);$('refresh').onclick=()=>{cur.kit=null;loadKit();};}
+}
+async function copy(t,b){const was=b.textContent;try{await navigator.clipboard.writeText(t);b.textContent='Copied';}catch{b.textContent='Select the text and press Ctrl+C';}setTimeout(()=>b.textContent=was,1800);}
+async function mark(s){
+  const id=cur.id;
+  try{const r=await fetch(`/api/campaigns/${encodeURIComponent(id)}/status`,{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({status:s})});const j=await r.json();
+    if(!r.ok)throw new Error(j.detail);setStatus(id,j.status);if(cur.id===id){cur.kit=j;kit();}}
+  catch(e){if(cur.id===id)$('markmsg').textContent='Could not save that. '+(e.message||'Check that the app is still running.');}
+}
+async function loadServers(){
+  const id=cur.id;let g;
+  try{const r=await fetch(`/api/campaigns/${encodeURIComponent(id)}/servers`);if(!r.ok)throw 0;g=await r.json();}
+  catch{if(cur.id===id&&$('servers'))$('servers').innerHTML='<p>Could not load this. Check that the app is still running.</p>';return;}
+  if(cur.id!==id||!$('servers'))return;
+  if(!g.threatfox_check&&!g.hosts.length){$('servers').innerHTML='<p>Not looked up yet. In the project folder, run <span class="mono">lookup.py</span>, then reload this page.</p>';return;}
+  const known=g.hosts.filter(h=>h.found),ips=new Set(g.threatfox.map(e=>e.ip)).size;
+  const fox=!g.threatfox_check?'<p>Not checked in ThreatFox yet.</p>':ips?`<p class="hi"><b>${num(ips)} of ${num(g.sources)}</b> addresses are listed in ThreatFox as malware servers.</p>
+    <table><tr><th>Address</th><th>Malware</th><th>Reported</th></tr>${g.threatfox.slice(0,15).map(e=>`<tr><td class="mono">${esc(e.ip)}</td><td>${esc(e.malware)}<br><span style="color:var(--muted)">confidence ${num(e.confidence)}%</span></td><td style="white-space:nowrap">${esc((e.first_seen||'').slice(0,10)||'unknown')}</td></tr>`).join('')}</table>`
+    :'<p>None of the addresses are listed in ThreatFox. That does not mean they are harmless.</p>';
+  const host=h=>{const s=h.services.length?h.services.map(x=>`${x.port||''} ${esc([x.product,x.version,x.title,x.device].filter(Boolean).join(' ')||'unknown software')}`):[`Open ports: ${esc(h.ports.join(', ')||'none')}`,...h.software.map(esc)];
+    return `<details><summary><span class="mono">${esc(h.ip)}</span> ${plural(h.ports.length,'open port')}</summary><p class="mono">${s.join('<br>')}</p>${h.tags.length?`<p>Shodan tags: ${esc(h.tags.join(', '))}</p>`:''}${h.hostnames.length?`<p>Names: ${esc(h.hostnames.join(', '))}</p>`:''}</details>`;};
+  const sh=!g.hosts.length?'<p>None of these addresses were looked up in Shodan. It covers only the busiest ones.</p>':`<p>Shodan knows ${num(known.length)} of the ${num(g.hosts.length)} addresses looked up.</p>
+    ${g.shared.map(s=>`<p class="hi">The same ${s.kind==='ssh_key'?'SSH key':'certificate'} is on ${num(s.ips.length)} servers (${esc(s.ips.slice(0,5).join(', '))}${s.ips.length>5?' and more':''}). They may be copies of one setup.</p>`).join('')}
+    ${known.length?bars(g.running,'servers')+known.map(host).join(''):''}`;
+  $('servers').innerHTML=fox+sh;
+}
+const VERDICT={mine:'Mostly seen only by you.',everyone:'Aimed at everyone: most of these addresses are active across the internet.',mixed:'Mixed: some addresses are active across the internet, others were seen only by you.'};
+function aimed(id){
+  if(!ALL.reach_check)return '<p>Not compared yet. In the project folder, run <span class="mono">compare.py</span>, then reload this page.</p>';
+  const r=(ALL.campaigns.find(c=>c.id===id)||{}).reach;
+  if(!r||r.verdict==='unknown')return `<p>Not checked yet. These addresses are too new, or were last seen before the last comparison on ${full(ALL.reach_check.at_ms)}.</p>`;
+  return `<p class="hi">${VERDICT[r.verdict]}</p>${bars([{name:'Seen only by your sensor',sessions:r.only_me},{name:"Also seen by GreyNoise's wider network",sessions:r.elsewhere}])}
+  <p>${r.unchecked?`${plural(r.unchecked,'source')} not checked. `:''}Compared ${full(ALL.reach_check.at_ms)}.${r.verdict==='everyone'?'':" Seen only by you doesn't prove you were chosen: the servers may be newly rented."}</p>`;
+}
+async function explain(){
+  const id=cur.id,b=$('explain'),out=$('ai');b.disabled=true;out.textContent='Working on it. This can take several seconds.';
+  try{const r=await fetch(`/api/campaigns/${encodeURIComponent(id)}/explain`,{method:'POST'});if(!r.ok)throw 0;const j=await r.json();
+    if(cur.id!==id)return;out.textContent=j.summary+'\n\n'+(j.source==='ai'?'Written by '+j.model+'. Check it against the facts below.':'Built-in summary. Add AI_API_KEY to .env for an AI one.');
+  }catch{if(cur.id===id)out.textContent='Could not get an explanation. Check that the app is still running.';}
+  b.disabled=false;
+}
+async function choose(id){
+  stop();const mine=++request;
+  if(!id){cur=null;hour=null;history.replaceState(null,'','/');$('slider').max=W.series.length-1;world();cards();draw();Earth.look(spots()[0],1100,true);return;}
+  try{const r=await fetch('/api/campaigns/'+encodeURIComponent(id));if(!r.ok)throw 0;const d=await r.json();if(mine!==request)return;
+    cur={...d,series:ALL.campaigns.find(c=>c.id===id).series};hour=null;history.replaceState(null,'','#'+id);
+    $('slider').max=cur.series.length-1;draw();info();cards();Earth.look(spots()[0],1100,true);
+  }catch{if(mine===request)$('R').innerHTML='<p>Could not load this group. Check that the app is still running, then reload the page.</p>';}
+}
+function empty(html){document.body.classList.add('empty');$('empty').innerHTML=html;$('summary').textContent='';}
+async function load(){
+  try{const r=await Promise.all(['/api/campaigns','/api/world'].map(u=>fetch(u).then(r=>{if(!r.ok)throw 0;return r.json();})));[ALL,W]=r;}
+  catch{$('summary').textContent='Could not reach the app. Is it still running?';$('summary').className='warn';$('note').textContent='';return;}
+  if(!ALL.ready)return empty(ALL.archived?'<h2>Your sessions are saved but not grouped yet</h2><p>In PowerShell, inside the project folder, run:</p><code>.venv\\Scripts\\python campaigns.py</code><p>On Ubuntu, use .venv/bin/python. Then reload this page.</p>':'<h2>No sensor sessions saved yet</h2><p>Download them first, then reload this page:</p><code>.venv\\Scripts\\python archive.py</code><p>On Ubuntu, use .venv/bin/python.</p>');
+  if(!ALL.campaigns.length)return empty('<h2>No attack groups found yet</h2><p>The archive has no large enough group yet. Run archive.py again after more traffic arrives.</p>');
+  const last=ALL.hours[ALL.hours.length-1],old=Date.now()-Date.parse(last)>36*3600e3;
+  $('summary').textContent=`${num(ALL.total)} archived sessions, up to ${full(last)}.${old?' Run archive.py to bring this up to date.':''}`;$('summary').className=old?'warn':'';
+  CITY=Object.fromEntries(W.places.map(p=>[key(p),p.city]));
+  totals();cards();score();fetch('/api/news').then(r=>r.json()).then(n=>{$('unread').textContent=num(n.unread);if(n.unread)$('news').textContent=`New to me (${num(n.unread)})`;}).catch(()=>{});
+  const want=decodeURIComponent(location.hash.slice(1)),known=ALL.campaigns.some(c=>c.id===want);
+  // The page works before the Earth is ready, and without it
+  await choose(known?want:null);
+  Earth.start({el:$('globe'),sky:$('sky'),sensor:ALL.sensor,places:W.places,tip,insets:[375,372,150]}).then(()=>{$('note').textContent='';Earth.look(spots()[0],0);draw();})
+    .catch(e=>{console.error(e);$('note').textContent=/WebGL/i.test(e.message)?'This browser could not start 3D graphics. The rest of the page still works.':'The Earth could not load. It needs an internet connection. The rest of the page still works.';});
+}
+document.addEventListener('click',e=>{const b=e.target.closest('[data-id]');if(b){const id=b.dataset.id,list=b.classList.contains('r');choose(list&&cur&&cur.id===id?null:id).then(()=>{if(list){const n=[...document.querySelectorAll('.r')].find(x=>x.dataset.id===id);if(n)n.focus({preventScroll:true});}});return;}const m=e.target.closest('[data-mark]');if(m)mark(m.dataset.mark);});
+$('find').oninput=$('sort').onchange=$('home').onchange=cards;$('play').onclick=()=>view()&&play();$('whole').onclick=()=>{stop();hour=null;draw();};
+$('speed').onchange=()=>{if(timer){stop();play();}};
+$('slider').oninput=e=>{stop();hour=+e.target.value;draw();};
+$('kl').onchange=e=>Earth.lines(e.target.checked);$('kr').onchange=e=>Earth.turn(e.target.checked);
+load();
+</script>
+</body>
+</html>

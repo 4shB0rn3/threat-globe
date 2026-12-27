@@ -1,0 +1,348 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threat Globe: APT groups</title>
+<link rel="stylesheet" href="/static/theme.css?v=15">
+<style>
+#shell{display:grid;grid-template-columns:266px minmax(0,1fr);height:calc(100vh - 69px);transition:grid-template-columns .2s ease}.wide #shell{grid-template-columns:0 minmax(0,1fr)}
+@media(prefers-reduced-motion:reduce){#shell{transition:none!important}}
+#side{padding:6px;line-height:0;border-radius:7px;margin-right:-14px;color:var(--muted)}#side:hover{background:#222425;color:var(--text)}
+#nav{overflow:hidden;padding:26px 0 26px 32px;transition:visibility .2s;min-height:0}#nav .box{width:234px;height:100%;padding:16px 12px}.wide #nav{visibility:hidden;padding-left:0}
+.find{display:grid;gap:8px;padding:0 4px 8px}.find input{width:100%}
+#list{overflow-y:auto;flex:1;scrollbar-width:thin;scrollbar-color:#3a3d3e transparent}#list h2{font-size:13px;font-weight:500;color:var(--muted);padding:14px 8px 5px}
+.g{display:flex;justify-content:space-between;gap:8px;width:100%;text-align:left;padding:8px;border-radius:7px}.g:hover{background:#1c1d1e}.g[aria-current=true]{background:#2a2c2d}.g span:first-child{overflow-wrap:anywhere}.g span:last-child{color:var(--muted);font-size:12px;white-space:nowrap;line-height:21px}
+main{overflow-y:auto;padding:26px 32px 50px;min-width:0;outline:0;scrollbar-width:thin;scrollbar-color:#3a3d3e transparent}
+main h1{font-size:46px;overflow-wrap:anywhere}main p{margin:0 0 8px;max-width:88ch;overflow-wrap:anywhere}main a{text-underline-offset:3px;text-decoration-color:#6a6d6f}
+main button{background:#222425;border-radius:7px;padding:7px 12px}main button:hover:enabled{background:#333637}
+.head{display:flex;gap:16px;align-items:center;flex-wrap:wrap;margin-bottom:12px}.head h1{flex:1;min-width:240px}
+.tabs{display:flex;gap:6px;margin:16px 0 18px;flex-wrap:wrap}main .tabs button{background:none;color:var(--muted);padding:8px 13px}main .tabs button:hover{color:var(--text)}main .tabs button[aria-selected=true]{background:#eceded;color:#131415}
+.half{grid-template-columns:repeat(2,minmax(0,1fr))}
+table{border-collapse:collapse;width:100%;font-size:13px}th{white-space:nowrap;text-align:left;font-weight:500;color:var(--muted)}td,th{padding:9px 16px 9px 0;border-bottom:1px solid var(--rule);vertical-align:top;overflow-wrap:anywhere}tr:last-child>td{border-bottom:0}td:last-child,th:last-child{padding-right:0}
+td.n{white-space:nowrap;width:1%}td.amt,th.amt{text-align:right}td.n:first-child{color:var(--muted)}td>.dim{margin-top:2px}
+.weeks{display:flex;align-items:flex-end;height:82px}main .weeks button{flex:1;min-width:0;height:100%;padding:0;border-radius:3px;background:none;display:flex;flex-direction:column;justify-content:flex-end}main .weeks button:hover:enabled{background:#222425}
+.weeks i{display:block;height:calc(var(--k)*9px);background:radial-gradient(circle at 50% 50%,var(--hot) 3px,transparent 3.6px) 50% 100%/100% 9px repeat-y}.weeks i.rep{background-image:radial-gradient(circle at 50% 50%,#f2f3f3 3px,transparent 3.6px)}.weeks button:disabled{opacity:1;cursor:default}.weeks button:disabled i{background-image:radial-gradient(circle at 50% 50%,#2a2c2d 3px,transparent 3.6px)}
+.axis{display:flex;justify-content:space-between;color:var(--muted);font-size:13px;gap:10px;margin-top:8px}
+.tl{overflow-x:auto;margin:18px -20px 6px;scrollbar-width:thin;scrollbar-color:#3a3d3e transparent}.track{position:relative;height:430px;min-width:100%}.track::before{content:"";position:absolute;left:0;right:0;top:213px;height:4px;background:radial-gradient(circle,#4a4d4e 1.4px,transparent 1.9px) 0 0/10px 4px}
+.stop{position:absolute;width:200px}.stop.up{bottom:228px}.stop.down{top:228px}.stop>b{font-size:13px;font-weight:600}.stop .e{margin-top:5px;font-size:12.5px;line-height:1.35}.stop .e>*{display:block;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.stem{position:absolute;width:1px;background:#3a3d3e}.stem.up{bottom:216px;height:14px}.stem.down{top:215px;height:14px}.mark{z-index:1;position:absolute;top:215px;border-radius:50%;transform:translate(-50%,-50%);background:var(--hot);box-shadow:0 0 0 3px #0e0f10}.mark.rep{background:#f2f3f3}.gap{position:absolute;font-size:11px;color:var(--muted);transform:translateX(-50%);white-space:nowrap;background:#0e0f10;padding:0 6px}
+#track span{color:var(--text);text-decoration:underline;font-size:13px}main .link{background:none;padding:0;color:#cfd2d4;text-decoration:underline;text-underline-offset:3px;text-decoration-color:#6a6d6f;font-size:12.5px}main .link:hover:enabled{background:none;color:#fff}
+.key{display:flex;gap:18px;font-size:13px;color:var(--muted);flex-wrap:wrap}.key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:7px}
+.filters{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 16px}.filters label{display:flex;gap:7px;align-items:center}.filters input[type=checkbox]{accent-color:#eceded}.filters input[type=search]{width:280px;max-width:100%}
+main details{margin-top:12px}main summary{color:#cfd2d4}.src{border-top:1px solid var(--rule);padding:15px 0}.src:first-child{border:0;padding-top:0}.src h4{margin:0;font-size:14px;font-weight:600}.vals{display:flex;flex-wrap:wrap;gap:4px 22px;margin:4px 0;overflow-wrap:anywhere}.src .lab{color:var(--muted);font-size:12px;margin-top:9px}
+#ai{white-space:pre-wrap;max-width:88ch}.practice,.logic,.detected,.fresh{color:var(--good)}.score .practice,.score .detected{color:inherit}.aging{color:var(--warn)}.missed{color:var(--hot)}.old,.undated,.untested{color:var(--muted)}
+td[class~=practice]::before,td.logic::before,td.detected::before,td.missed::before,td.untested::before{content:"";display:inline-block;width:8px;height:8px;border-radius:50%;margin-right:9px;background:currentColor}td.untested::before{background:#3a3d3e}
+.guide{background:#171819;border-radius:11px;padding:16px 20px;margin:4px 0 12px;max-width:1000px}.guide h4{margin:18px 0 4px;font-size:14px;font-weight:600}.guide code{white-space:pre-wrap;overflow-wrap:anywhere;margin:7px 0;max-height:300px;overflow-y:auto;background:#0b0c0d}td.open{border:0;padding:0}
+.change{margin-bottom:14px}.change b{display:block;font-size:16px;font-weight:600;overflow-wrap:anywhere}.change.hit b{color:var(--hot)}.big2{font-size:16px;font-weight:600;overflow-wrap:anywhere}
+#cmsg{margin:8px 0}.foot button{color:var(--text)}.scroll{overflow-x:auto}.acts button{padding:4px 9px;font-size:12px;margin:0 0 4px 5px}.methods{table-layout:fixed;min-width:860px}.methods td:nth-child(3){width:160px}.methods td:nth-child(4){width:300px;text-align:right}
+main .box>h3+h3,main .sub{margin:20px 0 8px;font-size:14px;font-weight:600}footer{margin-top:34px;color:var(--muted)}main .grid+.grid{margin-top:16px}
+@media(max-width:1100px){.half{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:900px){#shell,.wide #shell{display:block;height:auto}#nav{padding:16px 16px 0}#nav .box{width:auto}.wide #nav{display:none}#list{max-height:240px}main{padding:20px 16px;overflow:visible}main h1{font-size:34px}td.n{white-space:normal}}
+</style>
+</head>
+<body class="dots">
+<header class="top"><button id="side" aria-expanded="true" aria-controls="nav" aria-label="Group list" title="Hide the group list (Ctrl+B)"><svg width="18" height="18" viewBox="0 0 18 18" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><rect x="2" y="3" width="14" height="12" rx="2"/><path d="M7 3v12"/></svg></button><b>Threat Globe</b><nav aria-label="Pages"><a href="/">My sensor</a><a href="/groups" aria-current="page">APT groups</a><a href="/new">New to me</a><a href="/live">Last 24 hours</a></nav><p id="status" role="status">Loading&hellip;</p></header>
+<div id="shell"><aside id="nav" aria-label="Groups"><div class="box"><div class="find"><button id="home" class="pill">What's new</button><input id="find" type="search" placeholder="Find any group" title="Any name works, such as Fancy Bear" aria-label="Find a group"></div><div id="list"></div></div></aside>
+<main id="main" tabindex="-1"></main></div>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="/static/dots.js?v=15"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>Number(n||0).toLocaleString('en'),plural=(n,w)=>`${num(n)} ${w}${n===1?'':'s'}`;
+const day=d=>d?(d.length<10?esc(d):new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short',year:'numeric'}).format(new Date(d))):'no date';
+const ms=t=>new Intl.DateTimeFormat('en-GB',{timeZone:'UTC',day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'}).format(new Date(t))+' UTC';
+const href=(u,t)=>/^https?:\/\//i.test(u||'')?`<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(t)}</a>`:esc(t);
+const KIND={method:'New method',tool:'New tool',country:'New victim country',industry:'New industry'},STATUS={detected:'Detected',missed:'Missed',practice:'Practice passed',logic:'KQL passed',untested:'Not tested'};
+const TACTIC={'initial-access':'Getting in','reconnaissance':'Looking around first','resource-development':'Preparing','execution':'Running code','persistence':'Staying in','privilege-escalation':'Getting more rights','stealth':'Hiding','defense-evasion':'Hiding','defense-impairment':'Switching off defences','credential-access':'Stealing passwords','discovery':'Exploring','lateral-movement':'Moving to other machines','collection':'Gathering data','command-and-control':'Remote control','exfiltration':'Taking data out','impact':'Causing damage'};
+const TABS=[['overview','Overview'],['activity','Reports and victims'],['iocs','Known addresses'],['touched','Has it touched me?'],['catch','Would I catch it?'],['compare','Compare']];
+const box=(t,body,{foot='',c='',r=''}={})=>`<section class="box ${c}">${t?`<h3><span>${t}</span>${r?`<span class="dim">${r}</span>`:''}</h3>`:''}${body}${foot?`<div class="foot">${foot}</div>`:''}</section>`;
+const many=(n,w)=>plural(n,w).replace(/addresss$/,'addresses').replace(/countrys$/,'countries');
+let L=null,G=null,tab='overview',seq=0,days=30;
+
+async function get(url,body){
+  const r=await fetch(url,body?{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(body)}:undefined);
+  const j=await r.json().catch(()=>({}));if(!r.ok)throw new Error(j.detail||'The app could not answer.');return j;
+}
+const fail=e=>{$('main').innerHTML=`<p>${esc(e.message==='Failed to fetch'?'Could not reach the app. Is it still running?':e.message)}</p>`;};
+const FROM={MITRE:'MITRE',MISP:'MISP','ransomware.live':'gang list',you:'added by you'};
+function list(){
+  const typed=$('find').value.trim(),q=typed.toLowerCase(),flat=x=>x.toLowerCase().replace(/[^a-z0-9]/g,''),f=flat(typed),MAX=120;
+  const row=g=>`<button class="g" data-id="${esc(g.id)}" aria-current="${!!G&&G.id===g.id}"><span>${esc(g.name)}</span><span>${g.recent?`${num(g.recent)} in 30 days`:q?FROM[g.source]||'':''}</span></button>`;
+  const hit=L.groups.filter(g=>!q||[g.name,g.id,...g.aliases].some(n=>n.toLowerCase().includes(q)||(f.length>2&&flat(n).includes(f))));
+  if(q)hit.sort((a,b)=>(flat(b.name)===f)-(flat(a.name)===f)||(flat(b.name).startsWith(f))-(flat(a.name).startsWith(f)));
+  const mine=q?[]:hit.filter(g=>g.followed),busy=q?[]:hit.filter(g=>!g.followed&&g.recent),rest=q?hit:hit.filter(g=>!g.followed&&!g.recent);
+  const block=(t,a)=>a.length?`<h2>${t}</h2>${a.slice(0,MAX).map(row).join('')}${a.length>MAX?`<h2>and ${num(a.length-MAX)} more. Type a name to find them.</h2>`:''}`:'';
+  const exact=hit.some(g=>[g.name,...g.aliases].some(n=>flat(n)===f));
+  $('list').innerHTML=block(`You follow (${mine.length} of up to ${L.max_follow})`,mine)+block('In the news, last 30 days',busy)+block(q?`Found (${num(rest.length)})`:`All other groups (${num(rest.length)})`,rest)
+    +(q&&!exact&&f.length>2?`<h2>${hit.length?'Not the one you meant?':'No list has this name.'}</h2><button class="g" id="track"><span>Track &ldquo;${esc(typed)}&rdquo; anyway</span></button>`:'');
+}
+async function trackName(){
+  try{const j=await get('/api/groups/track',{name:$('find').value.trim()});L=j;$('find').value='';open(j.tracked);}
+  catch(e){$('track').insertAdjacentHTML('afterend',`<h2 role="alert">${esc(e.message)}</h2>`);}
+}
+const reportRow=r=>`<tr><td class="n">${day(r.day)}</td><td>${href(r.url,r.title)}<div class="dim small">${esc(r.source)}${r.author?`, by ${esc(r.author)}`:''}: ${esc(r.sure)}</div></td></tr>`;
+const victimRow=v=>`<tr><td class="n">${day(v.day)}</td><td>${href(v.url,v.name)}<div class="dim small">${[v.country,v.industry].filter(Boolean).map(esc).join(', ')||'Country not given'}</div></td></tr>`;
+const alertBox=c=>`<div class="change"><b>${KIND[c.kind]}: ${c.kind==='method'?`${esc(c.name||'')} (${esc(c.value)})`:esc(c.value)}</b><span class="dim small">${day(c.day)}, ${esc(c.source)}: ${href(c.url,c.title)}</span></div>`;
+
+async function home(){
+  const mine=++seq;G=null;history.replaceState(null,'','/groups');list();
+  let n;try{n=await get('/api/groups/new?days='+days);}catch(e){return fail(e);}
+  if(mine!==seq)return;
+  const quiet=n.filter(g=>!g.alerts.length&&!g.reports.length&&!g.victim_count&&!g.hits.length),busy=n.filter(g=>!quiet.includes(g));
+  $('main').innerHTML=`<div class="head"><h1 class="dot">What's new</h1><select id="days" aria-label="Period"><option value="1">Last day</option><option value="7">Last 7 days</option><option value="30">Last 30 days</option><option value="90">Last 90 days</option></select></div>
+  <p class="dim">Dated reports about the groups you follow. A report's date is when it was published, not when the attack happened.</p>
+  <p class="dim" style="margin-bottom:18px">Daily alert: ${L.alerts&&L.alerts.on.length?`on, sent to ${L.alerts.on.join(' and ')}`:L.alerts&&L.alerts.problem?esc(L.alerts.problem):'off. docs/12_ALERTS.md shows how to get a message on your phone'}.</p>
+  ${L.problems.length?`<div class="grid">${box('<span class="hot">Some sources had problems in the last update</span>',L.problems.map(p=>`<p class="small">${esc(p)}</p>`).join(''),{c:'w3'})}</div>`:''}
+  ${!n.length?'<p>You don\'t follow any groups. Choose one on the left and press Follow.</p>':''}
+  <div class="grid half">${busy.map(g=>box(`<a class="big2" href="#${esc(g.id)}" data-id="${esc(g.id)}">${esc(g.name)}</a>`,`
+   ${g.hits.map(h=>`<div class="change hit"><b>${esc(h.ip)} is in a report about this group and also visited your sensor</b><span class="dim small">Last visit ${ms(h.last_ms)}. This is a lead, not proof.</span></div>`).join('')}
+   ${g.victim_count?`<div class="num dot">${num(g.victim_count)}</div><p class="dim">${g.victim_count===1?'victim':'victims'} claimed on its own site</p><table>${g.victims.slice(0,5).map(victimRow).join('')}</table>`:''}
+   ${g.alerts.map(alertBox).join('')}${g.reports.length?`<table>${g.reports.map(reportRow).join('')}</table>`:''}`)).join('')}
+  ${quiet.length?box('Nothing new',`<p class="dim">These groups had nothing dated in this period. Choose a longer one above, or open a group to see older reports.</p><table>${quiet.map(g=>`<tr><td style="width:34%"><a href="#${esc(g.id)}" data-id="${esc(g.id)}">${esc(g.name)}</a></td><td>${g.total&&(g.total.reports||g.total.victims)?`${plural(g.total.reports,'report')} and ${plural(g.total.victims,'claimed victim')} in the last year${g.total.latest_report?`. Newest report ${day(g.total.latest_report)}`:''}${g.total.latest_victim?`. Newest victim ${day(g.total.latest_victim)}`:''}`:'<span class="dim">Nothing collected yet, only its profile</span>'}</td></tr>`).join('')}</table>`,{c:'w3'}):''}</div>${foot()}`;
+  $('days').value=days;$('days').onchange=e=>{days=+e.target.value;home();};
+}
+const foot=()=>`<footer class="small"><p>Reported by others, not proven here. The map shows victims only.</p><p>Profiles: MITRE ATT&amp;CK v${esc(L.version||'')}. &copy; The MITRE Corporation. Reproduced and distributed with its permission. Other groups, names and victims: MISP galaxy. Reports: AlienVault OTX and security blogs. Claims: ransomware.live.</p></footer>`;
+
+async function open(id){
+  const mine=++seq;$('main').innerHTML='<p class="dim">Loading&hellip;</p>';
+  let g;try{g=await get('/api/groups/'+encodeURIComponent(id));}catch(e){if(mine===seq)fail(e);return;}
+  if(mine!==seq)return;G=g;history.replaceState(null,'','#'+id);list();
+  $('main').innerHTML=`<div class="head"><h1 class="dot">${esc(g.name)}</h1><span id="msg" class="dim" role="status"></span><button id="follow">${g.followed?'Stop following':'Follow'}</button></div>
+  ${g.aliases.length?`<p class="dim">Also called ${esc(g.aliases.slice(0,14).join(', '))+(g.aliases.length>14?` and ${g.aliases.length-14} more`:'')}</p>`:''}
+  <div class="tabs" role="tablist">${TABS.map(([k,t])=>`<button role="tab" data-tab="${k}">${t}</button>`).join('')}</div><div id="panel" role="tabpanel"></div>${foot()}`;
+  $('follow').onclick=async()=>{try{L=await get(`/api/groups/${encodeURIComponent(g.id)}/follow`,{follow:!G.followed});G.followed=!G.followed;$('follow').textContent=G.followed?'Stop following':'Follow';$('msg').textContent=G.followed?'Run groups.py to collect its reports.':'';list();}catch(e){$('msg').textContent=e.message;}};
+  show(tab);
+}
+function show(k){
+  tab=k;document.querySelectorAll('[data-tab]').forEach(b=>b.setAttribute('aria-selected',b.dataset.tab===k));
+  ({overview,activity,iocs,touched,catch:catchTab,compare})[k]();
+}
+const collect=()=>G.followed?'':'<p class="dim">You don\'t follow this group, so only its profile and headlines were collected. Press Follow, then run groups.py.</p>';
+const iso=t=>new Date(t).toISOString().slice(0,10),today=()=>Math.floor(Date.now()/DAY)*DAY;
+const proven=()=>G.methods.filter(m=>['practice','logic','detected'].includes(m.status)).length;
+// How many things happened in each step of `size` days, oldest first, ending today
+function history_(dates,steps,size){const v=Array(steps).fill(0),now=today();dates.forEach(d=>{const k=steps-1-Math.floor((now-at(d))/DAY/size);if(k>=0&&k<steps)v[k]++;});return v;}
+function overview(){
+  const seen=G.countries,most=Math.max(...seen.map(c=>c.reports+c.victims),1),now=today(),gang=G.victim_count>0,N=G.methods.length,ok=proven(),real=G.methods.filter(m=>m.status==='detected').length,rules=G.methods.filter(m=>m.guide).length,t=G.touched;
+  const dated=(gang?G.victims.map(v=>v.day):G.reports.map(r=>r.day)).filter(d=>d&&d.length===10),weeks=history_(dated,14,7),daily=history_(dated,14,1),peak=daily.lastIndexOf(Math.max(...daily)),sum=daily.reduce((a,b)=>a+b,0);
+  const weekName=(n,i)=>`Week of ${day(iso(now-((13-i)*7+6)*DAY))}: ${n}`;
+  const first=gang?box('Claimed victims, last year',`<div class="num dot">${num(G.victim_count)}</div>${Dots.cols(weeks,{names:weeks.map(weekName),label:'Claimed victims for each of the last 14 weeks'})}`,{foot:'<span>Last 14 weeks</span><span>The gang\'s own claims</span>'})
+    :box('Reports about it, last year',`<div class="num dot">${num(G.report_count)}</div>${Dots.cols(weeks,{names:weeks.map(weekName),label:'Reports for each of the last 14 weeks'})}`,{foot:`<span>Last 14 weeks</span><span>${G.followed?'':'Headlines only'}</span>`});
+  const second=gang?box('New claims a day, on average',`<div class="num dot">${sum/14>=10?num(Math.round(sum/14)):(sum/14).toFixed(1).replace('.0','')}</div>${Dots.trace(daily,{label:'New claims for each of the last 14 days'})}`,{r:sum?`<span class="hot">${day(iso(now-(13-peak)*DAY)).replace(/ \d{4}$/,'')}</span>`:'',foot:`<span>Last 14 days</span><span>Busiest day <b class="dot hot" style="font-size:20px;margin-left:6px">${num(Math.max(...daily))}</b></span>`})
+    :box('Newest reports',G.reports.length?G.reports.slice(0,3).map(r=>`<div class="change">${href(r.url,r.title)}<div class="dim small">${day(r.day)}, ${esc(r.source)}</div></div>`).join(''):'<p class="dim">No dated report in the last year.</p>',{foot:G.reports.length>3?'<button data-tab="activity">See all reports</button>':''});
+  $('panel').innerHTML=`${collect()}<div class="grid">${first}${second}
+  ${box('Would I catch it?',N?`<div class="ring">${Dots.ring(ok,N,`${ok}/${N}`,'proven',Dots.CLAY)}<div class="lg"><span><i style="background:${Dots.CLAY}"></i>${plural(ok,'rule')} proven</span><span><i style="background:#3a3d3e"></i>${num(N-ok)} not proven</span><span><i style="background:${Dots.SLATE}"></i>${num(real)} realistic tests caught</span></div></div>`:'<p class="dim">No source lists its methods.</p>',{foot:N?`<button data-tab="catch">${ok?'Continue testing':'Start testing'}</button><span>${num(rules)} have a ready rule</span>`:''})}
+  ${box('Where its victims are','<div id="map" class="map"><p class="dim">Loading the map&hellip;</p></div>',{c:'w2',foot:`<span>Victims, not attackers. Point at a country for its numbers.</span><span>${many(seen.length,'country')}</span>`})}
+  ${box('Most named countries',seen.length?`${seen.slice(0,8).map(c=>`<div class="ln"><span>${esc(c.name)}</span>${Dots.bar(c.reports+c.victims,most)}<span>${num(c.reports+c.victims)}</span></div>`).join('')}
+   <details><summary>Reports, claims and dates</summary><div class="scroll"><table><tr><th>Country</th><th class="amt">Reports</th><th class="amt">Claims</th><th>Latest</th></tr>${seen.map(c=>`<tr><td>${esc(c.name)}</td><td class="amt">${c.reports||0}</td><td class="amt">${c.victims||0}</td><td>${c.latest?day(c.latest):`${esc(c.sources.join(', '))}, no date`}</td></tr>`).join('')}</table></div></details>`:'<p class="dim">None reported in these sources.</p>',{foot:G.victims.some(v=>!v.country)?`<span>${num(G.victims.filter(v=>!v.country).length)} claims gave no country</span>`:''})}
+  ${box('Has it touched me?',!t.checked?'<p class="dim">There is no sensor archive to compare with. Run archive.py first.</p>':`<div class="ring">${Dots.ring(t.addresses.length,Math.max(t.compared,1),num(t.addresses.length),t.addresses.length===1?'address':'addresses',t.addresses.length?'#f0563a':'#d8dadb')}<p class="dim" style="flex:1;min-width:130px">${t.compared?(t.addresses.length?`of its ${many(t.compared,'reported address')} also visited your sensor. A lead, not proof.`:`None of its ${many(t.compared,'reported address')} visited your sensor.`):'No reported addresses to compare, so this says nothing yet.'}</p></div>`,{foot:'<button data-tab="touched">See details</button>'})}
+  ${box('What changed, last 30 days',G.changes.length?G.changes.slice(0,4).map(alertBox).join('')+(G.changes.length>4?`<details><summary>${num(Math.min(G.changes.length,12)-4)} more</summary>${G.changes.slice(4,12).map(alertBox).join('')}</details>`:''):`<p class="dim">${G.followed?'No new method, tool, victim country or industry was reported.':'Follow this group to track changes.'}</p>`)}
+  ${box('About this group',about_(G.about||'')||'<p class="dim">No description yet.</p>',{foot:`<span>${G.source==='MITRE'?`${href(G.url,'MITRE profile')}, updated ${day(G.updated)}`:G.source==='MISP'?`From the ${href(G.url,'MISP galaxy')}, a community list`:G.source==='ransomware.live'?href(G.url,'Page on ransomware.live'):'You added this name. No list has a profile for it.'}</span><button id="sum">Summarise (AI)</button>`})}
+  <section class="box w3" id="aibox"${G.ai?'':' hidden'}><h3>Summary</h3><div id="ai" role="status">${G.ai||''}</div></section>
+  ${box('How it gets in',G.entry.length?`<table>${G.entry.map(m=>`<tr><td>${href(m.url,m.name)} <span class="dim">${esc(m.id)}</span></td><td class="n ${esc(m.status)}">${STATUS[m.status]}</td></tr>`).join('')}</table>`:'<p class="dim">No source lists how this group gets in.</p>')}
+  ${box('Industries',G.industries.length?(k=>G.industries.slice(0,9).map(i=>`<div class="ln"><span>${esc(i.name)}</span>${i.count?Dots.bar(i.count,k):'<span></span>'}<span>${i.count?num(i.count):''}</span></div>`).join('')+(G.industries.length>9?`<p class="dim small" style="margin-top:8px">and ${G.industries.slice(9).map(i=>esc(i.name)).join(', ')}</p>`:''))(Math.max(...G.industries.map(i=>i.count||0),1)):'<p class="dim">None reported in these sources.</p>')}
+  ${box('Tools',G.tools.length?`<p>${G.tools.slice(0,24).map(t=>esc(t.name)).join(', ')}</p>${G.tools.length>24?`<details><summary>${num(G.tools.length-24)} more</summary><p>${G.tools.slice(24).map(t=>esc(t.name)).join(', ')}</p></details>`:''}`:'<p class="dim">None listed.</p>',{r:num(G.tools.length)})}
+  ${G.campaigns.length?box('Named operations',`<table>${G.campaigns.map(c=>`<tr><td>${href(c.url,c.name)}</td><td class="n">${day(c.first)} to ${day(c.last)}</td></tr>`).join('')}</table>`,{c:'w3'}):''}</div>`;
+  $('sum').onclick=summarise;
+  const el=$('map');Dots.world(el,seen.map(c=>({name:c.name,lat:c.lat,lng:c.lng,n:c.reports+c.victims,tip:`<b>${esc(c.name)}</b><br>${c.reports?plural(c.reports,'report')+'<br>':''}${c.victims?plural(c.victims,'claimed victim')+'<br>':''}${c.latest?'Latest '+day(c.latest):'Undated, from MISP'}`}))).catch(e=>{console.error(e);el.innerHTML='<p class="dim">The map needs an internet connection. The list shows the same countries.</p>';});
+}
+// Long profiles fold away after a few sentences
+function about_(t){if(t.length<430)return `<p>${esc(t)}</p>`;const cut=t.lastIndexOf('. ',400)+1||400;return `<p>${esc(t.slice(0,cut))}</p><details><summary>Read the rest</summary><p>${esc(t.slice(cut))}</p></details>`;}
+async function summarise(){
+  const id=G.id,b=$('sum'),out=$('ai');b.disabled=true;$('aibox').hidden=false;out.textContent='Reading what was collected. This can take a minute.';
+  try{const j=await get(`/api/groups/${encodeURIComponent(id)}/explain`,{});if(!G||G.id!==id||!$('ai'))return;
+    G.ai=esc(j.summary).replace(/\*\*(.+?)\*\*/g,'<b>$1</b>')+'\n\n'+esc(j.source==='ai'?`Written by ${j.model} using only the reports collected here. Check important points against them.`:'Built-in summary, without AI.');$('ai').innerHTML=G.ai;}
+  catch(e){if($('ai'))$('ai').textContent=e.message;}
+  if($('sum'))$('sum').disabled=false;
+}
+// ---- The timeline: oldest on the left, newest on the right
+let T={victims:true,reports:true,days:90,country:'',industry:''};
+const DAY=864e5,at=d=>Date.parse(d+'T00:00:00Z');
+function events(){
+  const e=[];
+  if(T.victims)G.victims.forEach(v=>e.push({kind:'victim',day:v.day,title:v.name,url:v.url,where:v.country?[v.country]:[],work:v.industry?[v.industry]:[],note:'Claimed by the gang'}));
+  if(T.reports)G.reports.forEach(r=>r.day&&r.day.length===10&&e.push({kind:'report',day:r.day,title:r.title,url:r.url,where:r.countries,work:r.industries,note:`${r.source}: ${r.sure}`}));
+  return e.filter(x=>(!T.country||x.where.includes(T.country))&&(!T.industry||x.work.includes(T.industry)));
+}
+const about=x=>[x.where.slice(0,3).join(', ')+(x.where.length>3?` and ${x.where.length-3} more`:''),x.work.slice(0,2).join(', ')].filter(Boolean).join(', ')||(x.kind==='victim'?'Country not given':'No country or industry given');
+const row=x=>`<tr><td class="n">${day(x.day)}</td><td>${href(x.url,x.title)}<div class="dim small">${esc(about(x))}. ${esc(x.note)}${x.kind==='report'?` <button class="link" data-hide="${esc(x.url)}">Not about this group</button>`:''}</div></td></tr>`;
+function activity(){
+  const all=k=>[...new Set([...G.victims.map(v=>k==='c'?v.country:v.industry),...G.reports.flatMap(r=>k==='c'?r.countries:r.industries)].filter(Boolean))].sort();
+  T.country=T.industry='';
+  const both=G.victims.length&&G.reports.length;
+  $('panel').innerHTML=`${collect()}<div class="grid">${G.victim_count||G.reports.length?box('Last year',`
+  <p>${G.victim_count?`<b class="dot" style="font-size:26px">${num(G.victim_count)}</b> claimed victims`:''}${both?' and ':''}${G.reports.length?`<b class="dot" style="font-size:26px">${num(G.report_count)}</b> ${G.report_count===1?'report':'reports'}`:''}.${G.victim_count?' <span class="dim">The criminals wrote the claims themselves, so they can be false or exaggerated.</span>':''}</p>
+  <div class="filters">${both?`<label><input type="checkbox" id="tv" ${T.victims?'checked':''}> Victims</label><label><input type="checkbox" id="tr" ${T.reports?'checked':''}> Reports</label>`:''}
+   <select id="td" aria-label="Period"><option value="30">Last 30 days</option><option value="90">Last 90 days</option><option value="365">Last year</option></select>
+   <select id="tc" aria-label="Country"><option value="">All countries</option>${all('c').map(c=>`<option>${esc(c)}</option>`).join('')}</select>
+   <select id="ti" aria-label="Industry"><option value="">All industries</option>${all('i').map(c=>`<option>${esc(c)}</option>`).join('')}</select></div><div id="tline"></div>`,{c:'w3'})
+  :box('Last year','<p class="dim">No dated victims or reports were found in the last year.</p>',{c:'w3'})}
+  ${box(G.source==='MITRE'?'Sources behind the MITRE profile':'Background reading',G.known_reports.length?`<table>${G.known_reports.map(r=>`<tr><td class="n">${day(r.day)}</td><td>${href(r.url,r.title)}</td></tr>`).join('')}</table>`:'<p class="dim">None listed.</p>',{c:'w3'})}</div>`;
+  if(!$('tline'))return;
+  if(!both)T.victims=T.reports=true;
+  const set=(id,k,f)=>{const n=$(id);if(n)n.onchange=()=>{T[k]=f(n);timeline();};};
+  $('td').value=T.days;set('tv','victims',n=>n.checked);set('tr','reports',n=>n.checked);set('td','days',n=>+n.value);set('tc','country',n=>n.value);set('ti','industry',n=>n.value);
+  timeline();
+}
+function timeline(scrollTo){
+  const now=Math.floor(Date.now()/DAY)*DAY,all=events(),from=now-T.days*DAY;
+  // Overview: one bar a week for the whole year
+  const weeks=Array.from({length:53},()=>({v:0,r:0}));
+  all.forEach(x=>{const w=52-Math.floor((now-at(x.day))/DAY/7);if(weeks[w])weeks[w][x.kind==='victim'?'v':'r']++;});
+  const top=Math.max(...weeks.map(w=>w.v+w.r),1),first=w=>new Date(now-(52-w)*7*DAY-6*DAY).toISOString().slice(0,10);
+  const bar=(n,c)=>n?`<i class="${c}" style="--k:${Math.max(1,Math.round(n/top*8))}"></i>`:'';
+  const byDay={};all.filter(x=>at(x.day)>=from).forEach(x=>(byDay[x.day]=byDay[x.day]||[]).push(x));
+  const days=Object.keys(byDay).sort();
+  let x=120,html='',last=null;const pos={},big=Math.max(...days.map(d=>byDay[d].length),1),SHOW=3;
+  days.forEach((d,n)=>{
+    if(last){const quiet=Math.round((at(d)-at(last))/DAY)-1,step=quiet>=7?176+Math.min(quiet,40):112+quiet*5;if(quiet>=7)html+=`<span class="gap" style="left:${x+40+step/2}px;top:${n%2?219:193}px">${quiet} quiet days</span>`;x+=step;}
+    const e=byDay[d].sort((a,b)=>(a.kind<b.kind?1:-1)),side=n%2?'down':'up',size=11+Math.sqrt(e.length/big)*15,rep=e.every(k=>k.kind==='report');pos[d]=x;last=d;
+    html+=`<span class="mark${rep?' rep':''}" style="left:${x}px;width:${size}px;height:${size}px"></span><span class="stem ${side}" style="left:${x}px"></span>
+     <div class="stop ${side}" style="left:${x-8}px"><b>${day(d)}</b>${e.slice(0,SHOW).map(k=>`<div class="e" title="${esc(k.title+' - '+about(k)+' - '+k.note)}">${href(k.url,k.title)}<span class="dim">${esc(about(k))}</span></div>`).join('')}${e.length>SHOW?`<button class="link" data-day="${d}">and ${e.length-SHOW} more</button>`:''}</div>`;
+  });
+  $('tline').innerHTML=`<div class="weeks" role="group" aria-label="Activity by week, last year">${weeks.map((w,i)=>`<button data-week="${i}" title="Week of ${day(first(i))}: ${w.v} claimed, ${w.r} reports" aria-label="Week of ${day(first(i))}: ${w.v} claimed, ${w.r} reports" ${w.v+w.r?'':'disabled'}>${w.v+w.r?bar(w.r,'rep')+bar(w.v,''):'<i style="--k:1"></i>'}</button>`).join('')}</div>
+   <div class="axis"><span>${day(first(0))}</span><span>Each bar is a week. Click one to go there.</span><span>Today</span></div>
+   ${days.length?`<div class="tl" id="tl" tabindex="0" role="region" aria-label="Timeline, oldest first"><div class="track" style="width:${x+230}px">${html}</div></div>
+   <div class="key"><span><i style="background:var(--hot)"></i>Claimed victim</span><span><i style="background:#f2f3f3"></i>Report</span><span>Bigger dot: more on that day</span><span><button class="link" data-move="-1">Older</button> &nbsp; <button class="link" data-move="1">Newer</button></span></div><div id="dayinfo"></div>
+   <details><summary>Show all ${num(days.reduce((n,d)=>n+byDay[d].length,0))} as a list</summary><table id="tlist"></table></details>`:`<p>Nothing matches in this period. ${all.length?'Choose a longer one.':''}</p>`}`;
+  document.querySelectorAll('[data-week]').forEach(b=>b.onclick=()=>{const w=+b.dataset.week,a=now-(52-w)*7*DAY-6*DAY;if(a<from){T.days=now-a>90*DAY?365:90;$('td').value=T.days;}timeline(a);});
+  if(!days.length)return;
+  const box=$('tl'),goal=scrollTo&&days.find(d=>at(d)>=scrollTo);
+  box.scrollLeft=goal?pos[goal]-120:box.scrollWidth;if(goal)box.focus({preventScroll:true});
+  document.querySelectorAll('[data-move]').forEach(b=>b.onclick=()=>box.scrollBy({left:b.dataset.move*box.clientWidth*.8,behavior:'smooth'}));
+  document.querySelectorAll('[data-day]').forEach(b=>b.onclick=()=>{$('dayinfo').innerHTML=`<h3 class="sub">${day(b.dataset.day)}: ${byDay[b.dataset.day].length} entries</h3><table>${byDay[b.dataset.day].map(row).join('')}</table>`;$('dayinfo').scrollIntoView({behavior:'smooth',block:'nearest'});});
+  $('tline').querySelector('details').ontoggle=e=>{if(e.target.open)$('tlist').innerHTML=[...days].reverse().map(d=>byDay[d].map(row).join('')).join('');};
+}
+function iocs(){
+  const R=G.ioc_reports,sum=k=>R.reduce((n,r)=>n+r.counts[k],0);
+  $('panel').innerHTML=`${collect()}<div class="grid">${R.length?`${box('Addresses',`<div class="num dot">${num(sum('ip'))}</div>`)}${box('Domains',`<div class="num dot">${num(sum('domain'))}</div>${sum('doubtful')?`<p class="dim">plus ${num(sum('doubtful'))} that probably belong to someone else</p>`:''}`)}${box('Vulnerabilities (CVEs)',`<div class="num dot">${num(sum('cve'))}</div>`)}`:''}
+  ${box('What was reported',`<p class="dim">From AlienVault OTX and, for ransomware gangs, ransomware.live, grouped by report. Anyone can publish on OTX, so treat everything here as a lead.</p>${R.length?`
+  <div class="filters" style="margin-top:12px"><input type="search" id="iq" placeholder="Find an address, domain or CVE" aria-label="Find an address, domain or CVE">
+  <select id="ik" aria-label="Type"><option value="">Everything</option><option value="ip">Addresses</option><option value="domain">Domains</option><option value="cve">CVEs</option></select>
+  <select id="ia" aria-label="Age"><option value="0">Any date</option><option value="30">Last 30 days</option><option value="180">Last 180 days</option></select><a id="save" class="btn" download></a></div>
+  <p class="small"><span class="fresh">Fresh</span>: reported in the last 30 days. <span class="aging">Aging</span>: up to 180 days. <span class="old">Old</span>: probably used by someone else by now. <span class="undated">Undated</span>: the source gives no date.</p><p class="small dim" style="margin-bottom:16px">The CSV file follows the type and date you choose, not the search box. It leaves out domains that probably belong to someone else, and it contains nothing from your sensor.</p><div id="srcs"></div>`:'<p class="dim">None collected yet.</p>'}`,{c:'w3'})}</div>`;
+  if(!R.length)return;
+  const wide=new Set(),draw=()=>{
+    const q=$('iq').value.trim().toLowerCase(),only=$('ik').value,old=+$('ia').value,near=R.filter(r=>!old||(r.day&&(Date.now()-at(r.day))/DAY<old+1));
+    const lines=near.reduce((n,r)=>n+(only?[only]:['ip','domain','cve']).reduce((k,t)=>k+r.counts[t],0),0);
+    $('save').textContent=`Save ${num(lines)} as CSV`;$('save').href=`/api/groups/${encodeURIComponent(G.id)}/export?type=${only}&days=${old}`;$('save').hidden=!lines;
+    const html=near.map(r=>{
+      const n=R.indexOf(r);
+      const some=(k,t)=>{const every=r[k].filter(v=>!q||v.toLowerCase().includes(q)),a=every.slice(0,500);if(!a.length||(only&&only!==k))return '';const all=wide.has(n+k)||q,left=every.length-(all?a.length:Math.min(a.length,12));
+        return `<div class="lab">${t} (${num(every.length)})</div><div class="vals mono">${(all?a:a.slice(0,12)).map(v=>`<span>${esc(v)}</span>`).join('')}${left>0?(all?`<span class="dim">and ${num(left)} more. Search to find one.</span>`:`<button class="link" data-more="${n+k}">and ${num(left)} more</button>`):''}</div>`;};
+      const bad=r.doubtful.filter(d=>!q||d.value.toLowerCase().includes(q)),body=some('ip','Addresses')+some('domain','Domains')+some('cve','CVEs')
+        +(bad.length&&(!only||only==='domain')?`<details ${q?'open':''}><summary>${plural(q?bad.length:r.counts.doubtful,'domain')}, probably not the group's own</summary><table>${bad.map(d=>`<tr><td class="mono">${esc(d.value)}</td><td class="dim">${esc(d.why)}</td></tr>`).join('')}</table></details>`:'');
+      return body?`<div class="src"><h4>${href(r.url,r.title)}</h4><div class="small"><span class="${esc(r.freshness)}">${r.freshness[0].toUpperCase()+r.freshness.slice(1)}</span>${r.day?', '+day(r.day):''} <span class="dim">${esc(r.source)}</span></div>
+        ${r.mixed?'<p class="small dim">The title names more than one group, so some of these may belong to the other one.</p>':''}${body}</div>`:'';}).join('');
+    $('srcs').innerHTML=html||'<p>Nothing matches.</p>';
+    $('srcs').querySelectorAll('[data-more]').forEach(b=>b.onclick=()=>{wide.add(b.dataset.more);draw();});
+  };
+  $('iq').oninput=draw;$('ik').onchange=$('ia').onchange=draw;draw();
+}
+function touched(){
+  const t=G.touched;
+  $('panel').innerHTML=!t.checked?`<div class="grid">${box('Has it touched me?','<p>There is no sensor archive to compare with. Run archive.py first.</p>',{c:'w3'})}</div>`:`${collect()}<div class="grid">
+  ${box('Reported addresses that visited your sensor',`<div class="ring">${Dots.ring(t.addresses.length,Math.max(t.compared,1),num(t.addresses.length),`of ${num(t.compared)}`,t.addresses.length?'#f0563a':'#d8dadb')}<p class="dim" style="flex:1;min-width:200px">${t.compared?`Compared ${many(t.compared,'reported address')} with everyone in your archive.`:'There were no reported addresses to compare, so this says nothing yet.'} ${t.addresses.length?'This is a lead, not proof. Addresses are rented, shared and hacked, and reports can be wrong.':''}</p></div>
+  ${t.addresses.length?`<div class="scroll" style="margin-top:14px"><table><tr><th>Address</th><th>On your sensor</th><th>Reported</th><th>Report</th></tr>${t.addresses.map(a=>`<tr><td class="mono">${esc(a.ip)}</td><td>${plural(a.sessions,'session')}, last ${ms(a.last_ms)}${a.group?`<br><a href="/#${encodeURIComponent(a.group)}">${esc(a.group)}</a>`:''}</td><td class="n"><span class="${esc(a.freshness)}">${esc(a.freshness)}</span>${a.day?', '+day(a.day):''}</td><td>${href(a.url,a.title)}</td></tr>`).join('')}</table></div>`:''}`,{c:'w3'})}</div><div class="grid half">
+  ${box('Shared CVEs',t.cves.length?`<p class="dim">Weak evidence. Many attackers use the same flaws.</p><table>${t.cves.map(c=>`<tr><td class="mono" style="white-space:nowrap">${esc(c.cve)}</td><td>${plural(c.sessions,'session')} on your sensor</td><td>${href(c.url,c.title)}</td></tr>`).join('')}</table>`:'<p class="dim">None.</p>',{r:num(t.cves.length)})}
+  ${box('Shared malware names',t.tools.length?`<p class="dim">Weak evidence. These tools are used by many groups.</p><table>${t.tools.map(x=>`<tr><td>${esc(x.tool)}</td><td>${plural(x.attackers,'attacker')} on your sensor ${x.attackers===1?'is':'are'} listed for it in ThreatFox</td></tr>`).join('')}</table>`:'<p class="dim">None.</p>',{r:num(t.tools.length)})}</div>`;
+}
+let openGuide='',setupShut=false;
+try{setupShut=localStorage.getItem('setup-done')==='yes';}catch(e){}
+const block=(text,label)=>`<code>${esc(text)}</code><button data-copy="${esc(text)}">${label}</button>`;
+function draftBox(m){
+  return `<div class="guide"><p><b>AI draft, not tested.</b> Written by ${esc(m.draft.model)} on ${day(m.draft.day)}. It may use a wrong column, miss the attack or match normal activity. Read it before you run it.</p>
+   ${block(m.draft.kql,'Copy KQL')} <button data-draft="${esc(m.id)}">Write a new draft</button>
+   <p>Test it with sample rows or in your own lab first. If it finds what it should and stays quiet on normal rows, press <b>KQL passed</b>.</p></div>`;
+}
+function guideBox(m){
+  if(!m.guide)return draftBox(m);
+  const g=m.guide;let n=1;const head=t=>`<h4>${n++}. ${t}</h4>`;
+  return `<div class="guide"><p>${esc(g.what)}</p><p class="small dim">Use a lab computer you own, never a work or customer computer: even a harmless test can set off real alerts there.</p>
+   ${g.setup?`${head('Let Windows record commands (once per lab computer)')}<details id="setup" ${setupShut?'':'open'}><summary>Setup commands</summary><p class="small dim">Run these in PowerShell as administrator, then close that window and open a new one. They record every program that starts, its full command, and what is typed inside PowerShell.</p>${block(g.setup,'Copy setup')}</details>`:''}
+   ${g.sample?`${head('Test the KQL with sample rows')}<p class="small dim">Your lab computer doesn't write this log by itself. This copy has made-up rows on top, so you can run it on any KQL page, even without Sentinel.</p>${block(g.sample+g.kql,'Copy KQL with sample rows')}<p>${esc(g.expect)} If that is what you see, press <b>KQL passed</b>.</p>`:''}
+   ${head(g.sample?'Leave a harmless trace, if you have the real log':'Leave a harmless trace')}${block(g.run,'Copy command')}<p class="small dim">${esc(g.does)} Run it in PowerShell.</p>
+   ${g.typed?`<p>Attackers also type commands inside PowerShell, where no new program starts. This line leaves that trace. It only prints the text.</p>${block(g.typed,'Copy typed command')}`:''}
+   ${g.check?`${head('Look for it on the same computer')}${block(g.check,'Copy check')}<p class="small dim">${esc(g.check_note||'')} Run it in PowerShell as administrator, within 15 minutes. "No events were found" means that Windows isn't recording this yet, or that PowerShell isn't running as administrator.</p>`:''}
+   ${head('Look for it in Sentinel or Defender')}${block(g.kql,'Copy KQL')}<p class="small dim">Needs: ${esc(g.source)}. In a lab, new events can take several minutes to arrive. No Sentinel? See "Test your KQL for free" above.</p>
+   ${head('Record the result')}<p>${g.check?'If your search found it, press <b>Practice passed</b>. That proves the trace is recorded and the rule can read it.':'<b>KQL passed</b> means the rule made the right decision on sample rows. It doesn\'t prove that the real log arrives.'} ${m.test_url?`Press <b>Detected</b> only after the ${href(m.test_url,'real test')} set off your rule. Read that test first, and take a snapshot of the lab computer, because it can really change things.`:'Press <b>Detected</b> only after a realistic test set off your rule.'}</p>
+   <p class="small dim">Possible false alarms: ${esc(g.noise)}</p></div>`;
+}
+const azureBox=()=>`<details id="azure" style="margin:0"><summary>Test your KQL for free, without Sentinel</summary><div class="guide" style="margin-top:14px"><p>Azure Data Explorer runs the same query language. A free cluster needs only a Microsoft account. Upload only your own lab logs, never work or customer data.</p>
+  <h4>1. Create the tables</h4><p class="small dim">Make a free cluster and a database at dataexplorer.azure.com, then run this once in its query page.</p>${block(G.azure.tables,'Copy')}
+  <h4>2. Save the last hour of events on the lab computer</h4><p class="small dim">Run your tests first, then this in PowerShell as administrator. It writes up to two files to C:\\Users\\Public.</p>${block(G.azure.save,'Copy script')}
+  <h4>3. Upload the files</h4><p class="small dim">Put SecurityEvent.csv into the table SecurityEvent, and Event.csv into the table Event. Keep "First row header" on.</p>
+  <h4>4. Run a rule</h4><p class="small dim">Copy the KQL of a method, change Lookback from 1h to 1d, and run it.</p></div></details>`;
+function catchTab(){
+  const n=k=>G.methods.filter(m=>m.status===k).length,by={};
+  G.methods.forEach(m=>{const t=m.tactics.includes('initial-access')?'initial-access':m.tactics[0]||'other';(by[t]=by[t]||[]).push(m);});
+  const order=['initial-access',...Object.keys(TACTIC)],seen=new Set();
+  const first=G.methods.filter(m=>m.guide&&(m.status==='untested'||m.status==='missed')).sort((a,b)=>a.guide.order-b.guide.order).filter(m=>!seen.has(m.guide.order)&&seen.add(m.guide.order)).slice(0,5);
+  const row=(m,where)=>{const key=where+m.id,on=openGuide===key&&!!(m.guide||m.draft),can=m.guide?(m.guide.check?['practice']:['logic']):m.draft?['logic']:[];return `<tr><td style="width:36%">${href(m.url,m.name)} <span class="mono dim">${esc(m.id)}</span>${where?`<div class="dim small">${esc(m.guide.what)}</div>`:''}</td>
+   <td>${m.guide||m.draft?`<button data-guide="${esc(key)}" aria-expanded="${on}">${on?'Close':m.guide?'How to test':'AI draft'}</button> `:m.outside?'<span class="dim">Happens outside your network, so your logs can\'t show it.</span> ':`<button data-draft="${esc(m.id)}">Draft with AI</button> `}${!where&&m.groups.length?`Seen on your sensor: ${m.groups.map(c=>`<a href="/#${encodeURIComponent(c.id)}">${esc(c.id)}</a>`).join(', ')}. Use its Purple loop.<br>`:''}${where?'':m.test_url?href(m.test_url,m.test_id===m.id?'Ready-made test':`Ready-made test (${m.test_id})`):''}</td>
+   <td class="n ${esc(m.status)}">${STATUS[m.status]}</td><td class="acts n">${[...can,'detected','missed'].filter(s=>s!==m.status).map(s=>`<button data-t="${esc(m.id)}" data-s="${s}">${STATUS[s]}</button>`).join('')}${m.day?`<button data-t="${esc(m.id)}" data-s="untested">Clear</button>`:''}</td></tr>${on?`<tr><td colspan="4" class="open">${guideBox(m)}</td></tr>`:''}`;};
+  const N=G.methods.length,rules=G.methods.filter(m=>m.guide).length,drafts=G.methods.filter(m=>m.draft).length,ok=proven(),real=n('detected'),pc=k=>N?`${Math.round(k/N*100)}%`:'';
+  const score=(t,k,w,color,note)=>box(t,`<div class="ring">${Dots.ring(k,N,`${k}/${N}`,w,color)}<p class="dim" style="flex:1;min-width:120px">${note}</p></div>`,{r:pc(k)});
+  if(!N){$('panel').innerHTML=`${collect()}<div class="grid">${box('Methods','<p class="dim">No source lists the methods of this group yet.</p>',{c:'w3'})}</div>`;return;}
+  $('panel').innerHTML=`<div class="grid">${score('Methods with a ready rule',rules,'ready',Dots.SAGE,drafts?`${num(drafts)} more have an AI draft.`:'Each one comes with a guide: a harmless command and a search.')}${score('Rules that found their practice trace',ok,'proven',Dots.CLAY,'From harmless practice. It shows that your rules work, not what share of real attacks you would catch.')}${score('Caught a realistic test',real,'detected',Dots.SLATE,n('missed')?`<span class="missed">${n('missed')} missed.</span>`:'From ready-made tests in your own lab.')}</div>
+  <p id="cmsg" role="status" class="missed"></p><div class="grid" style="margin-top:0">${G.azure?box('',azureBox(),{c:'w3'}):''}
+  ${first.length?box('Test these first',`<p class="dim">The most damaging methods of this group that are also easy to test. Each guide has a harmless command and a ready search.</p><div class="scroll"><table class="methods">${first.map(m=>row(m,'first/')).join('')}</table></div>`,{c:'w3'}):''}
+  ${box('All methods',`<p class="dim">Your sensor only sees attacks from outside, so most methods need a lab computer. "Ready-made test" opens Atomic Red Team, a free library of small tests. Read a test before you run it. A result counts for every group that uses the method.</p>
+  ${Object.keys(by).sort((a,b)=>order.indexOf(a)-order.indexOf(b)).map(t=>`<h3 class="sub">${TACTIC[t]||esc(t)} (${by[t].length})</h3><div class="scroll"><table class="methods">${by[t].map(m=>row(m,'')).join('')}</table></div>`).join('')}`,{c:'w3',r:num(N)})}</div>`;
+}
+async function draftRule(b){
+  const tid=b.dataset.draft,id=G.id;b.disabled=true;b.textContent='Writing. This can take a minute.';
+  try{await get(`/api/methods/${encodeURIComponent(tid)}/draft`,{});const n=await get('/api/groups/'+encodeURIComponent(id));if(G&&G.id===id&&tab==='catch'){const y=$('main').scrollTop;G=n;openGuide=tid;catchTab();$('main').scrollTop=y;}}
+  catch(e){b.disabled=false;b.textContent='Draft with AI';b.insertAdjacentHTML('afterend',`<div class="missed small" role="alert">${esc(e.message)}</div>`);}
+}
+async function hideReport(b){
+  if(!b.dataset.sure){b.dataset.sure='1';b.textContent='Press again to remove it for good';return;}
+  const id=G.id;try{const n=await get(`/api/groups/${encodeURIComponent(id)}/hide`,{url:b.dataset.hide});if(G&&G.id===id){G=n;activity();}}catch(e){b.textContent=e.message;}
+}
+async function copyText(b){const was=b.textContent;try{await navigator.clipboard.writeText(b.dataset.copy);b.textContent='Copied';}catch(e){b.textContent='Select the text and press Ctrl+C';}setTimeout(()=>b.textContent=was,1800);}
+async function compare(){
+  const others=L.groups.filter(g=>g.id!==G.id),pick=(others.find(g=>g.id===compare.last)||others[0]).id;
+  $('panel').innerHTML=`<label style="display:block;margin-bottom:16px">Compare with <select id="other">${others.map(g=>`<option value="${esc(g.id)}"${g.id===pick?' selected':''}>${esc(g.name)}</option>`).join('')}</select></label><div id="cmp"></div>`;
+  $('other').onchange=e=>{compare.last=e.target.value;run();};run();
+  async function run(){
+    const id=$('other').value,mine=G.id;let c;try{c=await get(`/api/groups/compare?a=${encodeURIComponent(mine)}&b=${encodeURIComponent(id)}`);}catch(e){$('cmp').innerHTML=`<p>${esc(e.message)}</p>`;return;}
+    if(!$('cmp')||G.id!==mine||$('other').value!==id)return;
+    const some=(a,n)=>a.length?esc(a.slice(0,25).join(', '))+(a.length>25?` and ${a.length-25} more`:''):`<span class="dim">${n}</span>`;
+    // Each ring: how much both share, out of everything that either of them has
+    const share=(t,k,all,color,note)=>box(t,`<div class="ring">${Dots.ring(k,all,num(k),`of ${num(all)}`,color)}<div class="dim" style="flex:1;min-width:120px">${note}</div></div>`);
+    const names=c.countries.shared,more=names.length>11?` <details style="margin-top:6px"><summary>${num(names.length-11)} more</summary>${esc(names.slice(11).join(', '))}</details>`:'';
+    $('cmp').innerHTML=`<div class="grid">${share('Shared methods',c.methods.shared.length,c.methods.shared.length+c.methods.only_a+c.methods.only_b,Dots.SAGE,`${esc(c.a.name)} has ${c.methods.only_a} other methods. ${esc(c.b.name)} has ${c.methods.only_b}.`)}${share('Shared tools',c.tools.shared.length,c.tools.shared.length+c.tools.only_a.length+c.tools.only_b.length,Dots.CLAY,c.tools.shared.length?c.tools.shared.map(t=>`${esc(t.name)} (${t.used_by} groups)`).join(', '):'No tool is listed for both groups.')}${share('Victim countries in common',names.length,names.length+c.countries.only_a.length+c.countries.only_b.length,Dots.SLATE,names.length?esc(names.slice(0,11).join(', '))+more:'None')}
+    ${box('Methods both use, rarest first',`<p class="dim">Sharing a common method says little. Sharing a rare one says more, but it doesn't prove a link. A broad method also counts groups that use a narrower version of it.</p>${c.methods.shared.length?`<table><tr><th>Method</th><th class="amt">Used by</th></tr>${c.methods.shared.slice(0,20).map(m=>`<tr><td>${esc(m.name)} <span class="dim">${esc(m.id)}</span></td><td class="n amt">${m.used_by} of ${c.groups} groups</td></tr>`).join('')}</table>`:'<p>None.</p>'}`,{c:'w2'})}
+    ${box('Tools only one of them uses',`<p><b>${esc(c.a.name)}</b><br>${some(c.tools.only_a,'No other tools')}</p><p><b>${esc(c.b.name)}</b><br>${some(c.tools.only_b,'No other tools')}</p>`)}</div>`;
+  }
+}
+document.addEventListener('click',async e=>{
+  const g=e.target.closest('[data-id]');if(g){e.preventDefault();return open(g.dataset.id);}
+  if(e.target.closest('#track'))return trackName();
+  const c=e.target.closest('[data-copy]');if(c)return copyText(c);
+  const w=e.target.closest('[data-draft]');if(w)return draftRule(w);
+  const z=e.target.closest('[data-hide]');if(z)return hideReport(z);
+  const h=e.target.closest('[data-guide]');if(h){const y=$('main').scrollTop;openGuide=openGuide===h.dataset.guide?'':h.dataset.guide;catchTab();$('main').scrollTop=y;const again=[...document.querySelectorAll('[data-guide]')].find(b=>b.dataset.guide===h.dataset.guide);if(again)again.focus({preventScroll:true});return;}
+  const t=e.target.closest('[data-tab]');if(t)return show(t.dataset.tab);
+  const r=e.target.closest('[data-s]');if(r){const y=$('main').scrollTop;try{await get('/api/methods/'+encodeURIComponent(r.dataset.t),{status:r.dataset.s});const id=G.id,n=await get('/api/groups/'+encodeURIComponent(id));if(G&&G.id===id&&tab==='catch'){G=n;catchTab();$('main').scrollTop=y;}}catch(x){$('cmsg').textContent=x.message;}}
+});
+document.addEventListener('toggle',e=>{if(e.target.id==='setup'){setupShut=!e.target.open;try{localStorage.setItem('setup-done',setupShut?'yes':'no');}catch(x){}}},true);
+function side(hide,save=true){
+  document.body.classList.toggle('wide',hide);const b=$('side');b.setAttribute('aria-expanded',!hide);b.title=(hide?'Show':'Hide')+' the group list (Ctrl+B)';
+  if(save)try{localStorage.setItem('groups-list',hide?'hidden':'shown');}catch(e){}
+}
+$('side').onclick=()=>side(!document.body.classList.contains('wide'));
+document.addEventListener('keydown',e=>{if((e.ctrlKey||e.metaKey)&&!e.shiftKey&&!e.altKey&&e.key.toLowerCase()==='b'){e.preventDefault();$('side').click();}});
+try{if(localStorage.getItem('groups-list')==='hidden')side(true,false);}catch(e){}
+$('find').oninput=list;$('home').onclick=home;
+(async()=>{
+  try{L=await get('/api/groups');}catch(e){$('status').textContent='';return fail(e);}
+  if(!L.ready){$('status').textContent='';$('nav').hidden=$('side').hidden=true;$('shell').style.display='block';$('main').innerHTML='<h1 class="dot">APT groups</h1><p>Nothing collected yet. In PowerShell, inside the project folder, run this and reload the page. It takes a few minutes.</p><code>.venv\\Scripts\\python groups.py</code><p class="dim">On Ubuntu, use .venv/bin/python.</p>';return;}
+  $('status').textContent=`${num(L.groups.length)} known groups. ${L.updated_ms?'Updated '+ms(L.updated_ms):'Not updated yet'}.`;
+  const want=location.hash.slice(1);L.groups.some(g=>g.id===want)?open(want):home();
+})();
+</script>
+</body>
+</html>

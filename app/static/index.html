@@ -1,0 +1,179 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Threat Globe: last 24 hours</title>
+<link rel="stylesheet" href="/static/theme.css?v=15">
+<style>
+#key i{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:8px}#ticker{position:fixed;z-index:3;left:max(640px,calc(50% - 250px));right:392px;max-width:560px;bottom:34px;text-align:center;font-size:13px;text-shadow:0 0 6px #000}
+.quad button{padding:0;text-align:left}.quad button:hover b{text-decoration:underline}.lay{display:grid;gap:9px;margin-bottom:14px}.lay .sw span{flex:1}.lay .sw i{width:9px;height:9px;border-radius:50%}
+.pick{display:block;width:100%;text-align:left;padding:4px 8px;margin:0 -8px;width:calc(100% + 16px)}.pick:hover{background:rgba(120,146,168,.18)}.pick[aria-pressed=true]{background:rgba(207,79,85,.34)}.pick .hb{margin-bottom:4px}
+#filterBar{display:flex;justify-content:space-between;gap:10px;padding:8px 12px;margin-bottom:12px;background:rgba(207,79,85,.3)}
+.fld{display:grid;grid-template-columns:104px minmax(0,1fr);gap:4px 12px;margin:14px 0;font-size:13px}.fld dt{color:var(--muted)}.fld dd{overflow-wrap:anywhere}
+.badge{display:inline-block;padding:3px 9px;margin:0 6px 4px 0;font-size:12px;background:rgba(96,124,148,.4)}.badge.malicious{background:rgba(207,79,85,.5)}.badge.suspicious{background:rgba(222,150,92,.38)}.badge.benign{background:rgba(95,160,110,.45)}
+@media(max-width:1240px){#ticker{position:static;max-width:none;margin:0 18px}}
+</style>
+</head>
+<body class="earth">
+<canvas id="sky" aria-hidden="true"></canvas><div id="globe"></div><div id="veil"></div><p id="note" role="status">Loading the Earth&hellip;</p>
+<header class="top"><b>Threat Globe</b><nav aria-label="Pages"><a href="/">My sensor</a><a href="/groups">APT groups</a><a href="/new">New to me</a><a href="/live" aria-current="page">Last 24 hours</a></nav><p id="banner" role="status">Loading&hellip;</p></header>
+<section class="side" id="L" aria-label="Totals and layers">
+  <div class="bar"><h2 id="mode">Latest 24 hours</h2></div>
+  <button data-focus="sensor" title="Show only the attacks on your sensor" style="padding:0;text-align:left"><span class="dim">Attacks on your sensor</span><span class="big" id="tAttacks">&ndash;</span></button>
+  <div class="quad"><button data-focus="threat" title="Show only known bad servers"><span class="dim">Known bad servers</span><b id="tThreat">&ndash;</b></button><button data-focus="reset" title="Show everything again"><span class="dim">Countries</span><b id="tCountries">&ndash;</b></button></div>
+  <p class="dim small" style="margin:-8px 0 18px">Click a number to show only that. Click Countries to show everything again.</p>
+  <div class="bar"><h2>Shown on the globe</h2></div>
+  <div class="lay"><label class="sw"><input type="checkbox" id="toggleSensor" checked><span>Attacks on your sensor</span><span class="dim" id="countSensor" style="flex:none">0</span></label>
+    <label class="sw"><input type="checkbox" id="toggleThreat" checked><span>Known bad servers</span><span class="dim" id="countThreat" style="flex:none">0</span></label>
+    <label class="sw"><input type="checkbox" id="toggleHeat"><span>Heat map of known bad servers</span></label>
+    <label class="sw"><input type="checkbox" id="toggleRotate" checked><span>Turn slowly by itself</span></label></div>
+  <div id="filterBar" hidden><span id="filterText"></span><button class="link" id="filterClear">Clear</button></div>
+  <p class="acts"><button class="act" id="refresh">Reload now</button></p><p class="dim small" id="updated" style="margin-bottom:22px">Reloads by itself every 20 seconds.</p>
+  <div class="bar"><h2>Attackers that are known malware servers</h2></div><div id="known" class="small dim">Loading&hellip;</div>
+</section>
+<aside class="side" id="R" aria-label="Details">
+  <div id="intel"><div class="bar"><h2>Where the attacks are hosted</h2></div><div id="barsAttack"></div><p class="dim small" style="margin:6px 0 20px">Click any row, line or dot to look closer.</p>
+    <div class="bar"><h2>Where known bad servers are hosted</h2></div><div id="barsThreat" style="margin-bottom:20px"></div>
+    <div class="bar"><h2>Top hosting companies</h2></div><div id="barsAsn" style="margin-bottom:20px"></div>
+    <div class="bar"><h2>Top malware families and tools</h2></div><div id="barsFamily"></div></div>
+  <div id="dossier" hidden></div>
+</aside>
+<div id="key"><span>Sessions from servers near each spot</span><span class="ramp"></span><span class="ends"><span>None</span><span id="kmax"></span></span>
+  <span class="typeKey"><i style="background:#b79cf0"></i>Control server (Shodan)</span><span class="typeKey"><i style="background:#f3d36b"></i>Malware server (ThreatFox)</span>
+  <div id="heatKey" hidden><i style="background:#6f5a9e"></i>1 server <i style="background:#a07fd8;margin-left:8px"></i>2 <i style="background:#d3b6ff;margin-left:8px"></i>3 to 4 <i style="background:#fff;margin-left:8px"></i>5 or more</div></div>
+<p id="ticker"></p>
+<script src="https://cdn.jsdelivr.net/npm/globe.gl@2.46.2"></script>
+<script src="https://cdn.jsdelivr.net/npm/topojson-client@3.1.0/dist/topojson-client.min.js"></script>
+<script src="/static/earth.js?v=15"></script>
+<script>
+const $=id=>document.getElementById(id);
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const num=n=>Number(n||0).toLocaleString('en'),plural=(n,w)=>`${num(n)} ${w}${n===1?'':'s'}`;
+const COLOR={c2:'#b79cf0',botnet:'#f3d36b',malware:'#f3d36b'},KIND={c2:'Control server',botnet:'Malware server',malware:'Malware server',attack:'Attacked your sensor'};
+let DATA={sensor:null,points:[],arcs:[]},CITY={},showThreat=true,showSensor=true,showHeat=false,rotate=true,dragging=false,over=false,filter={type:null,value:null},node=null,started=false,had=false;
+
+const label=d=>d.items?`<b>${esc(d.name||d.country)}</b><br>${plural(d.n,'session')} from ${plural(d.items.length,'server')}`:`<b>${esc(d.label||'Unknown')}</b><br>${esc(d.ip||'')}${d.country?', '+esc(d.country):''}`;
+const tip=d=>`<div class="tip">${label(d)}<br><span class="dim">Click for details</span></div>`;
+const heat=w=>w>=5?'rgba(255,255,255,.92)':w>=3?'rgba(211,182,255,.9)':w>=2?'rgba(160,127,216,.88)':'rgba(111,90,158,.85)';
+
+// ---- what is shown
+const host=x=>{const m=x.meta||{};return `${m.asn||''} ${m.org||''}`.trim();};
+function visible(){
+  let pts=DATA.points,arcs=DATA.arcs;const v=filter.value;
+  if(filter.type==='country'){pts=pts.filter(p=>p.country===v);arcs=arcs.filter(a=>a.country===v);}
+  else if(filter.type==='family'){pts=pts.filter(p=>p.label===v);arcs=[];}
+  else if(filter.type==='asn'){pts=pts.filter(p=>host(p)===v);arcs=arcs.filter(a=>host(a)===v);}
+  return{pts,arcs};
+}
+// The city list rounds places to one decimal, so round here too
+const spot=(lat,lng)=>`${(+lat).toFixed(1)},${(+lng).toFixed(1)}`;
+function spots(arcs){
+  const g={};arcs.forEach(a=>{const k=spot(a.startLat,a.startLng),s=g[k]=g[k]||{lat:a.startLat,lng:a.startLng,country:a.country,name:CITY[spot(a.startLat,a.startLng)]||a.country,n:0,items:[]};s.n+=(a.meta&&a.meta.hits)||1;s.items.push(a);});
+  return Object.values(g).sort((a,b)=>b.n-a.n);
+}
+let threats=[],busy=[];
+function layers(world){world.pointsData([...(showHeat?[]:threats),...busy.slice(0,200)]).hexBinPointsData(showHeat?threats:[]);}
+function render(){
+  const{pts,arcs}=visible(),all=spots(DATA.arcs),max=Math.max(1,...all.map(s=>s.n));
+  threats=showThreat?pts:[];busy=showSensor?spots(arcs):[];
+  Earth.show(busy,max,{lines:60});$('kmax').textContent=`${num(max)} or more`;$('countThreat').textContent=num(DATA.points.length);$('countSensor').textContent=num(DATA.arcs.length);
+}
+function fly(c){if(!c.length)return;const r=Math.PI/180,v=[0,0,0];c.forEach(([la,lo])=>{v[0]+=Math.cos(la*r)*Math.cos(lo*r);v[1]+=Math.cos(la*r)*Math.sin(lo*r);v[2]+=Math.sin(la*r);});Earth.go({lat:Math.atan2(v[2],Math.hypot(v[0],v[1]))/r,lng:Math.atan2(v[1],v[0])/r,altitude:c.length>1?1.4:1.1});}
+const home=()=>Earth.look(spots(DATA.arcs)[0]||DATA.sensor);
+function setFilter(type,value){
+  if(filter.type===type&&filter.value===value)return clearFilter();
+  filter={type,value};render();const{pts,arcs}=visible();fly(pts.map(p=>[p.lat,p.lng]).concat(arcs.map(a=>[a.startLat,a.startLng])));marks();
+}
+function clearFilter(){filter={type:null,value:null};render();home();marks();}
+function marks(){$('filterBar').hidden=!filter.type;$('filterText').textContent='Showing only '+filter.value;document.querySelectorAll('.pick').forEach(r=>r.setAttribute('aria-pressed',r.dataset.t===filter.type&&r.dataset.v===filter.value));}
+
+// ---- numbers and lists
+function bars(id,items,type){const m=Math.max(1,...items.map(i=>i.count));$(id).innerHTML=items.length?items.map(i=>`<button class="pick" data-t="${type}" data-v="${esc(i.name)}"><span class="hb"><span>${esc(i.name||'Unknown')}</span><span>${num(i.count)}</span><i style="--w:${i.count/m*100}%"></i></span></button>`).join(''):'<p class="dim small">Nothing collected in these 24 hours.</p>';}
+function stats(s){
+  $('tThreat').textContent=num(s.totals.threat);$('tAttacks').textContent=num(s.totals.attacks);$('tCountries').textContent=num(s.totals.countries);
+  bars('barsAttack',s.top_attack_countries,'country');bars('barsThreat',s.top_threat_countries,'country');bars('barsAsn',s.top_asns||[],'asn');bars('barsFamily',s.top_families,'family');
+  const k=s.known_attackers||[];$('known').innerHTML=k.length?`<dl class="list">${k.map(x=>`<dt class="mono" style="color:var(--text)">${esc(x.ip)}</dt><dd style="overflow-wrap:anywhere">${esc(x.malware)}</dd>`).join('')}</dl>`:s.threatfox_checked?'None of the addresses from these 24 hours are known malware servers.':'Not checked yet. Run lookup.py.';marks();
+}
+
+// ---- details of one server, or of all servers in one place
+const field=(k,v)=>v===undefined||v===null||v===''?'':`<dt>${k}</dt><dd>${esc(v)}</dd>`;
+function panel(html){$('intel').hidden=true;$('dossier').hidden=false;$('dossier').innerHTML=html;$('R').scrollTop=0;$('dsClose').onclick=close;spin();}
+function close(){$('dossier').hidden=true;$('intel').hidden=false;node=null;spin();}
+const head=t=>`<div class="bar"><h2>${esc(t)}</h2><button id="dsClose" aria-label="Close">&times;</button></div>`;
+function place(s){
+  if(s.items.length===1)return dossier(s.items[0],'sensor');
+  const list=[...s.items].sort((a,b)=>(b.meta.hits||0)-(a.meta.hits||0));node=null;
+  panel(`${head(s.name||s.country||'Unknown place')}<p class="dim small" style="margin-bottom:10px">${plural(s.items.length,'server')} hosted near here, ${plural(s.n,'session')}. Click one for details.</p>${list.map((a,i)=>`<button class="r" data-i="${i}"><span class="mono">${esc(a.ip)}<small>${esc(a.label||'')}</small></span><span>${num(a.meta.hits)}</span></button>`).join('')}`);
+  $('dossier').querySelectorAll('[data-i]').forEach(b=>b.onclick=()=>dossier(list[+b.dataset.i],'sensor',s));Earth.go({lat:s.lat,lng:s.lng,altitude:1.1});
+}
+function dossier(d,layer,from){
+  const m=d.meta||{};node={kind:layer==='sensor'?'attack':d.kind,label:d.label,ip:d.ip,country:d.country,meta:m};
+  panel(`${head(d.label||'Server')}${from?`<p style="margin-bottom:10px"><button class="link" id="dsBack">Back to ${esc(from.name||from.country)}</button></p>`:''}
+  <span class="badge">${esc(KIND[node.kind]||node.kind)}</span>${m.classification?`<span class="badge ${['malicious','suspicious','benign'].includes(m.classification)?m.classification:''}">${esc(m.classification[0].toUpperCase()+m.classification.slice(1))}</span>`:''}
+  <dl class="fld">${field('Address',d.ip)}${field('Hosted in',d.country)}${m.asn?`<dt>Network (ASN)</dt><dd><button class="link" id="dsAsn">${esc(m.asn)}</button></dd>`:''}${field('Hosted by',m.org)}${field(layer==='sensor'?'Port attacked':'Port',m.dport||m.port)}${field('Sessions',m.hits)}${field('Page',m.path)}${field('Program name',m.user_agent)}${field('Product',m.product)}${field('JARM',m.jarm)}${field('JA4T',m.ja4t)}${field('JA4',m.ja4)}${field('JA3',m.ja3)}${field('First seen',m.first_seen)}${Array.isArray(m.tags)&&m.tags.length?field('Labels',m.tags.join(', ')):''}</dl>
+  ${m.payload?`<h3>What it sent</h3><pre class="wrap">${esc(m.payload)}</pre>`:''}
+  <p class="acts"><button class="act" id="dsRep">Check reputation</button><button class="act" id="dsExplain">Explain (AI)</button></p><div id="dsRepBox" role="status"></div><div id="dsSummary" role="status" style="margin-top:12px"></div>`);
+  if(from)$('dsBack').onclick=()=>place(from);if(m.asn)$('dsAsn').onclick=()=>setFilter('asn',host(d));$('dsRep').onclick=reputation;$('dsExplain').onclick=explain;
+  const lat=d.lat??d.startLat,lng=d.lng??d.startLng;if(lat!==undefined&&!from)Earth.go({lat,lng,altitude:1.1});
+}
+async function explain(){
+  const mine=node,s=$('dsSummary');s.innerHTML='<p class="dim">Working on it&hellip;</p>';
+  try{const j=await(await fetch('/api/explain',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify(mine)})).json();if(mine!==node)return;
+    s.innerHTML=esc(j.summary).replace(/\n/g,'<br>')+`<p class="dim small" style="margin-top:8px">${j.source==='ai'?'Written by AI: '+esc(j.model):'Built-in summary. Set AI_API_KEY in .env for AI.'}</p>`;
+  }catch{if(mine===node)s.innerHTML='<p style="color:var(--bad)">Could not write a summary. Is the app still running?</p>';}
+}
+async function reputation(){
+  const mine=node,box=$('dsRepBox');if(!mine.ip)return;box.innerHTML='<p class="dim">Checking&hellip;</p>';
+  try{const j=await(await fetch('/api/enrich?ip='+encodeURIComponent(mine.ip))).json();if(mine!==node)return;
+    const row=(name,r,key,good)=>`<dt>${name}</dt><dd>${r===null?`<span class="dim">Add ${key} to .env</span>`:r.error?`<span class="dim">${esc(r.error)}</span>`:good(r)}</dd>`,badge=(c,t)=>`<span class="badge ${c}">${esc(t)}</span>`;
+    box.innerHTML=`<dl class="fld">${row('VirusTotal',j.virustotal,'VT_API_KEY',v=>badge(v.malicious>0?'malicious':'benign',`${v.malicious} of ${v.total} say malicious`))}${row('AbuseIPDB',j.abuseipdb,'ABUSEIPDB_API_KEY',a=>badge(a.score>=80?'malicious':a.score>=25?'suspicious':'benign',`Score ${a.score||0} of 100`)+plural(a.reports||0,'report'))}${row('GreyNoise',j.greynoise,'GREYNOISE_API_KEY',g=>badge(['malicious','suspicious','benign'].includes(g.classification)?g.classification:'',g.classification||'Unknown')+esc(g.name||''))}</dl>${j.cached?'<p class="dim small">Saved answer from an earlier check.</p>':''}`;
+  }catch{if(mine===node)box.innerHTML='<p style="color:var(--bad)">The reputation check failed. Try again in a minute.</p>';}
+}
+
+// ---- one attack at a time, in words
+let at=0;setInterval(()=>{if(document.hidden)return;const a=DATA.arcs[at++%Math.max(1,DATA.arcs.length)];$('ticker').innerHTML=a?`<b>${esc(a.country||'Unknown')}</b> to your sensor: ${esc(a.label||'connection')}`:'';},2600);
+
+// ---- loading
+let last='';
+function banner(){
+  const a=DATA.archive||{},b=$('banner'),day=h=>h?h.slice(0,10)+' '+h.slice(11,16)+' UTC':'';let msg,warn=true;
+  if(DATA.sample)msg="Sample data. None of this is real. Run archive.py to load your sensor's sessions.";
+  else if(a.ready){warn=Date.now()-Date.parse(a.last_hour)>36*3600e3;msg=`${warn?'Out of date, run archive.py. ':''}24 hours up to ${day(a.last_hour)}.${DATA.total_sources>DATA.arcs.length?` Showing the ${num(DATA.arcs.length)} busiest of ${num(DATA.total_sources)} servers.`:''}`;}
+  else msg='No sensor sessions saved yet. Run archive.py.';
+  if(a.error){msg+=' The last archive run failed: '+a.error;warn=true;}
+  $('mode').textContent=DATA.sample?'Sample data':'Latest 24 hours';b.textContent=msg;b.className=warn?'warn':'';
+}
+async function events(){
+  const body=await(await fetch('/api/events')).text();if(body===last)return;last=body;DATA=JSON.parse(body);banner();
+  // The dots on the ground are placed once. If the first sessions arrive later, start again
+  if(started&&!had&&DATA.arcs.length)return location.reload();
+  render();
+}
+async function loadAll(){try{await Promise.all([events(),fetch('/api/stats').then(r=>r.json()).then(stats)]);$('updated').textContent=`Updated ${new Date().toLocaleTimeString()}. Reloads by itself every 20 seconds.`;}catch(e){console.error(e);$('updated').textContent='Could not load. Is the app still running?';}}
+const spin=()=>Earth.turn(rotate&&!dragging&&!over&&$('dossier').hidden);   // stands still while you read
+async function begin(){
+  const names=fetch('/api/world').then(r=>r.json()).catch(()=>({}));await loadAll();const w=await names;(w.places||[]).forEach(p=>CITY[spot(p.lat,p.lng)]=p.city);render();
+  if(!DATA.sensor){$('note').textContent='Could not reach the app. Is it still running?';return;}
+  started=true;had=!!DATA.arcs.length;
+  try{const world=await Earth.start({el:$('globe'),sky:$('sky'),sensor:DATA.sensor,places:[...(w.places||[]),...DATA.arcs.map(a=>({lat:a.startLat,lng:a.startLng}))],tip,insets:[375,372,90],custom:layers});
+    world.pointColor(d=>d.items?'rgba(0,0,0,0)':COLOR[d.kind]||'#fff').pointAltitude(d=>d.items?.03:.045).pointRadius(d=>d.items?1.1:.38).onPointClick(d=>d.items?place(d):dossier(d,'threat')).onArcClick(d=>place(d.s))
+      .hexBinPointLat(d=>d.lat).hexBinPointLng(d=>d.lng).hexBinResolution(3).hexAltitude(d=>.04+d.sumWeight*.03).hexTopColor(d=>heat(d.sumWeight)).hexSideColor(d=>heat(d.sumWeight)).hexBinMerge(false).hexLabel(d=>`<div class="tip">${plural(d.sumWeight,'known bad server')} here</div>`)
+      .onPointHover(d=>{over=!!d;spin();}).onArcHover(d=>{over=!!d;spin();});
+    world.controls().addEventListener('start',()=>{dragging=true;spin();});world.controls().addEventListener('end',()=>{dragging=false;spin();});
+    $('note').textContent='';render();home();spin();
+  }catch(e){console.error(e);$('note').textContent=/WebGL/i.test(e.message)?'This browser could not start 3D graphics. The rest of the page still works.':'The Earth could not load. It needs an internet connection. The rest of the page still works.';}
+  setInterval(loadAll,20000);
+}
+document.addEventListener('click',e=>{
+  const r=e.target.closest('.pick');if(r)return setFilter(r.dataset.t,r.dataset.v);
+  const f=e.target.closest('[data-focus]');if(!f)return;const w=f.dataset.focus;showThreat=$('toggleThreat').checked=w!=='sensor';showSensor=$('toggleSensor').checked=w!=='threat';
+  if(w==='reset')return clearFilter();render();if(w==='threat')fly(DATA.points.map(p=>[p.lat,p.lng]));else home();
+});
+$('toggleThreat').onchange=e=>{showThreat=e.target.checked;render();};$('toggleSensor').onchange=e=>{showSensor=e.target.checked;render();};
+$('toggleHeat').onchange=e=>{showHeat=e.target.checked;$('heatKey').hidden=!showHeat;document.querySelectorAll('.typeKey').forEach(x=>x.hidden=showHeat);render();};
+$('toggleRotate').onchange=e=>{rotate=e.target.checked;spin();};$('refresh').onclick=loadAll;$('filterClear').onclick=clearFilter;
+begin();
+</script>
+</body>
+</html>
