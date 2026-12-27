@@ -1,0 +1,25 @@
+# NEVER commit these
+.env
+
+# Database files (generated at runtime)
+*.db
+*.db-wal
+*.db-shm
+
+# Your sensor archive
+data/
+
+# Logs and exports
+*.log
+*.csv
+
+# Python
+__pycache__/
+*.pyc
+.venv/
+venv/
+
+# Editor / OS noise
+.vscode/
+.idea/
+.DS_Store
