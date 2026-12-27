@@ -4,7 +4,7 @@
 
 **Turns the attacks on your own decoy server into groups you can understand and detections you can test.**
 
-A self-hosted purple-team workbench. It archives every session from a GreyNoise honeypot sensor, groups attackers by behaviour, writes a KQL and Sigma rule for each group, and gives you a harmless replay to prove that the rule works.
+A self-hosted purple-team workbench. It archives every session from a GreyNoise honeypot sensor, groups attackers by behaviour, writes a KQL rule for each group, and gives you a harmless replay to prove that the rule works.
 
 ![Python](https://img.shields.io/badge/python-3.10%2B-3776AB?logo=python&logoColor=white)
 ![FastAPI](https://img.shields.io/badge/FastAPI-backend-009688?logo=fastapi&logoColor=white)
@@ -17,6 +17,7 @@ A self-hosted purple-team workbench. It archives every session from a GreyNoise 
 <!-- DEMO CLIP: in GitHub's web editor, drag threat-globe-demo.mp4 onto the blank line below.
      GitHub uploads it and replaces it with a player link. -->
 
+https://github.com/user-attachments/assets/c9f6ecf4-b537-48ec-ac8d-8a3c1ec53d2d
 
 <!-- FULL VIDEO: paste your YouTube link, then move this line out of the comment.
 **[Watch the full walkthrough](YOUR-YOUTUBE-LINK)**
@@ -145,7 +146,6 @@ All settings live in `.env`, which is never committed. Every key is optional.
 | `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` | AI summaries and rule drafts, from any OpenAI-compatible service |
 | `ALERT_WEBHOOK_URL`, or the two `TELEGRAM_` keys | The daily alert |
 
-Where to get each one: [docs/04_API_KEYS.md](docs/04_API_KEYS.md).
 
 ## Commands
 
